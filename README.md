@@ -59,6 +59,19 @@ Run **Partitura: Import forScore archive (.4sb, experimental)**, select a `.4sb`
 
 The viewer can display matched PNG annotation overlays, supported text annotations, fine page rotation, and supported proportional portrait crops. Raster alignment is experimental. Setlists, audio links, `.4se` content, and other layout overrides are preserved as archive data where present. Flattened PDF export includes native Partitura annotations and omits imported layers and page adjustments. If an import is interrupted, its folder keeps an `Incomplete import.md` marker for review.
 
+## Vault access and network use
+
+Partitura lists vault file paths to find PDFs for the score library and switcher, and audio files for the track picker. Listing paths does not read the contents of every file. Partitura works with local vault files and does not send vault contents or telemetry to external services. Embedded cover art is read from the selected MP3, not downloaded.
+
+### Why the Obsidian scorecard may report two network calls
+
+The scorecard has reported **2 network calls** without identifying the call sites. The built bundle contains two `.request()` call sites, both part of the same local Screen Wake Lock feature:
+
+- [`src/score-view.ts`](src/score-view.ts) calls `navigator.wakeLock.request("screen")` to keep the display awake in fullscreen performance mode.
+- [`src/performance-wake-lock.ts`](src/performance-wake-lock.ts) calls `this.request()`, which invokes that same wake-lock callback.
+
+Neither call makes a network request, opens a connection, or sends data. They are the likely source of the scorecard's false positive; the scorecard does not confirm the exact matches.
+
 ## Development
 
 ```sh

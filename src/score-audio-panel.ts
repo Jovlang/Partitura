@@ -468,15 +468,13 @@ export class ScoreAudioPanel {
       const picture = readMp3Artwork(buffer);
       if (!picture) return;
 
-      const image = this.artwork.ownerDocument.createElement("img");
-      image.alt = "";
-      image.decoding = "async";
+      const image = this.artwork.createEl("img", {attr: {alt: "", decoding: "async", hidden: ""}});
       this.artworkImage = image;
       this.artworkUrl = URL.createObjectURL(new Blob([picture.bytes], {type: picture.mime}));
       image.onload = () => {
         if (!isCurrent()) return;
         this.artworkFallback.hidden = true;
-        this.artwork.append(image);
+        image.hidden = false;
       };
       image.onerror = () => {
         if (isCurrent()) this.clearTrackArtwork();

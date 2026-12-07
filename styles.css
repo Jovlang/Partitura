@@ -447,7 +447,7 @@
   height: 14px;
 }
 
-.partitura-audio-artwork img {
+.partitura-audio-artwork img:not([hidden]) {
   display: block;
   width: 100%;
   height: 100%;
