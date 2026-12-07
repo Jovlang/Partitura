@@ -47,6 +47,8 @@ The player can play, pause, seek, and change speed from 50% to 150% using preset
 
 To repeat a passage, open **A/B**, choose **Set A at current position**, move to the end of the passage, and choose **Set B at current position**. The loop activates at the current playback speed. The timeline highlights the interval between A and B, and a check mark on **A/B** shows when repeat is on. Use **Repeat A/B** to turn it off without losing the points, or **Clear A/B** to start over. Seeking outside the passage or switching tracks turns the loop off. Each track keeps its points until you close the score; they are not saved or synced. An open practice panel stays available in fullscreen. Loop transitions are not sample-accurate and their timing may vary by device and file format.
 
+The active track shows its embedded MP3 cover when available. To limit memory use on mobile, artwork is skipped for MP3s over 8 MiB and for embedded images over 512 KiB or 1024 pixels on either side. Unsupported or missing artwork shows a music note instead. These limits do not affect playback.
+
 iPad audio playback and BetterSync transfers have been verified. With variable-bitrate (VBR) MP3s, jumping to an audio marker can land at a different time than the one saved. Format support and pitch preservation depend on the device’s media engine.
 
 For `Requiem.pdf`, the optional `Requiem.pdf.partitura-audio.json` sidecar stores track labels, relative file paths, time markers, and the PDF fingerprint. Sync or back up the sidecar with the PDF and audio files. If you move a score, move the audio sidecar with it. If a relative track path changes, add the track at its new location and unlink the old entry.

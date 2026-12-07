@@ -3,6 +3,7 @@ import {AudioLoopSession, minAudioLoopSeconds} from "./audio-loop";
 import type {AudioLoopState} from "./audio-loop";
 import {AudioLoopPlayback} from "./audio-loop-playback";
 import {projectLoopTimeline} from "./audio-loop-timeline";
+import {maxMp3ArtworkFileBytes, readMp3Artwork} from "./mp3-artwork";
 import {
   audioSidecarSuffix, isAudioPath, maxAudioSidecarBytes, parseScoreAudio,
   relativeAudioPath, resolveAudioPath, serializeScoreAudio,
@@ -60,6 +61,9 @@ class MarkerManager extends Modal {
 
 const rates = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
+// Whole-file artwork reads must not pile up while switching tracks or scores.
+let artworkReadQueue = Promise.resolve();
+
 export interface MarkerPlaybackPreference {
   get(): boolean;
   set(enabled: boolean): void;
@@ -69,6 +73,11 @@ export class ScoreAudioPanel {
   private readonly panel: HTMLElement;
   private readonly trackTitle: HTMLButtonElement;
   private readonly titleText: HTMLElement;
+  private readonly artwork: HTMLElement;
+  private readonly artworkFallback: HTMLElement;
+  private artworkRequest = 0;
+  private artworkUrl: string | null = null;
+  private artworkImage: HTMLImageElement | null = null;
   private readonly play: HTMLButtonElement;
   private readonly seek: HTMLInputElement;
   private readonly time: HTMLElement;
@@ -110,7 +119,10 @@ export class ScoreAudioPanel {
     this.trackTitle = controls.createEl("button", {
       cls: "partitura-audio-title", attr: {type: "button", "aria-haspopup": "menu"},
     });
-    this.titleText = this.trackTitle.createSpan();
+    this.artwork = this.trackTitle.createSpan({cls: "partitura-audio-artwork", attr: {"aria-hidden": "true"}});
+    this.artworkFallback = this.artwork.createSpan();
+    setIcon(this.artworkFallback, "music");
+    this.titleText = this.trackTitle.createSpan({cls: "partitura-audio-title-label"});
     setIcon(this.trackTitle.createSpan({cls: "partitura-audio-chevron"}), "chevron-down");
     this.trackTitle.onclick = () => {
       if (this.data.tracks.length) this.showActions();
@@ -401,6 +413,7 @@ export class ScoreAudioPanel {
 
   private render(): void {
     const track = this.data.tracks[this.selected];
+    this.artwork.hidden = !track;
     this.titleText.setText(track?.label ?? "Add track");
     this.trackTitle.title = track?.label ?? "Add track";
     this.trackTitle.disabled = !this.editable || this.busy;
@@ -428,7 +441,54 @@ export class ScoreAudioPanel {
     this.time.setText(formatTime(current) + " / " + formatTime(duration));
     this.updateLoopControls();
   }
+  private clearTrackArtwork(): void {
+    this.artworkRequest++;
+    if (this.artworkImage) {
+      this.artworkImage.onload = null;
+      this.artworkImage.onerror = null;
+      this.artworkImage.removeAttribute("src");
+      this.artworkImage.remove();
+      this.artworkImage = null;
+    }
+    if (this.artworkUrl) {
+      URL.revokeObjectURL(this.artworkUrl);
+      this.artworkUrl = null;
+    }
+    this.artworkFallback.hidden = false;
+  }
+
+  private queueTrackArtwork(file: TFile): void {
+    if (file.extension.toLowerCase() !== "mp3" || file.stat.size > maxMp3ArtworkFileBytes) return;
+    const request = this.artworkRequest;
+    const isCurrent = () => !this.disposed && request === this.artworkRequest;
+    artworkReadQueue = artworkReadQueue.then(async () => {
+      if (!isCurrent() || file.stat.size > maxMp3ArtworkFileBytes) return;
+      const buffer = await this.app.vault.readBinary(file);
+      if (!isCurrent() || buffer.byteLength > maxMp3ArtworkFileBytes) return;
+      const picture = readMp3Artwork(buffer);
+      if (!picture) return;
+
+      const image = this.artwork.ownerDocument.createElement("img");
+      image.alt = "";
+      image.decoding = "async";
+      this.artworkImage = image;
+      this.artworkUrl = URL.createObjectURL(new Blob([picture.bytes], {type: picture.mime}));
+      image.onload = () => {
+        if (!isCurrent()) return;
+        this.artworkFallback.hidden = true;
+        this.artwork.append(image);
+      };
+      image.onerror = () => {
+        if (isCurrent()) this.clearTrackArtwork();
+      };
+      image.src = this.artworkUrl;
+    }).catch(() => {
+      if (isCurrent()) this.clearTrackArtwork();
+    });
+  }
+
   private resetPlayer(): void {
+    this.clearTrackArtwork();
     this.playback.resetSource();
     this.loopMenu?.hide();
     this.loopNotice.empty();
@@ -455,6 +515,7 @@ export class ScoreAudioPanel {
       return;
     }
     this.player.src = this.app.vault.getResourcePath(file);
+    this.queueTrackArtwork(file);
     this.applyRate();
     this.updateTransport();
   }
