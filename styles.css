@@ -330,7 +330,7 @@
 }
 
 .partitura-audio-host {
-  --partitura-audio-loop-accent: #2dd4bf;
+  --partitura-audio-loop-accent: #549e97;
   --partitura-audio-on-loop-accent: #042f2e;
   background: var(--background-secondary);
   border-bottom: 1px solid var(--background-modifier-border);
