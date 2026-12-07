@@ -1,6 +1,8 @@
 import {App, FuzzySuggestModal, Menu, Modal, Setting, TFile, setIcon} from "obsidian";
 import {AudioLoopSession, minAudioLoopSeconds} from "./audio-loop";
+import type {AudioLoopState} from "./audio-loop";
 import {AudioLoopPlayback} from "./audio-loop-playback";
+import {projectLoopTimeline} from "./audio-loop-timeline";
 import {
   audioSidecarSuffix, isAudioPath, maxAudioSidecarBytes, parseScoreAudio,
   relativeAudioPath, resolveAudioPath, serializeScoreAudio,
@@ -76,7 +78,12 @@ export class ScoreAudioPanel {
   private readonly audioDocument: Document;
   private readonly onVisibilityChange = () => this.playback.refreshFrame();
   private readonly loopButton: HTMLButtonElement;
-  private readonly loopSummary: HTMLElement;
+  private readonly seekRail: HTMLElement;
+  private readonly loopBand: HTMLElement;
+  private readonly loopA: HTMLElement;
+  private readonly loopB: HTMLElement;
+  private drawnLoop: AudioLoopState | null = null;
+  private drawnDuration = 0;
   private readonly loopNotice: HTMLElement;
   private loopMenu: Menu | null = null;
   private readonly bookmarks: HTMLButtonElement;
@@ -109,7 +116,12 @@ export class ScoreAudioPanel {
       if (this.data.tracks.length) this.showActions();
       else this.pick();
     };
-    this.seek = controls.createEl("input", {
+    const timeline = controls.createDiv({cls: "partitura-audio-timeline"});
+    this.seekRail = timeline.createDiv({cls: "partitura-audio-rail", attr: {"aria-hidden": "true"}});
+    this.loopBand = this.seekRail.createDiv({cls: "partitura-audio-loop-band"});
+    this.loopA = this.seekRail.createSpan({cls: "partitura-audio-loop-mark is-a", text: "A"});
+    this.loopB = this.seekRail.createSpan({cls: "partitura-audio-loop-mark is-b", text: "B"});
+    this.seek = timeline.createEl("input", {
       cls: "partitura-audio-seek", type: "range", attr: {min: "0", max: "0", step: "0.1", "aria-label": "Playback position"},
     });
     this.time = controls.createSpan({cls: "partitura-audio-time"});
@@ -123,12 +135,12 @@ export class ScoreAudioPanel {
     });
     setIcon(this.bookmarks, "bookmark");
     this.bookmarks.onclick = () => this.showMarkers();
-    const loopControls = this.panel.createDiv({cls: "partitura-audio-loop-controls"});
-    this.loopButton = loopControls.createEl("button", {
-      text: "A/B", attr: {type: "button", "aria-label": "A/B loop", "aria-haspopup": "menu"},
+    this.loopButton = controls.createEl("button", {
+      cls: "partitura-audio-loop-button", attr: {type: "button", "aria-label": "A/B loop", "aria-haspopup": "menu"},
     });
+    this.loopButton.createSpan({text: "A/B"});
+    setIcon(this.loopButton.createSpan({cls: "partitura-audio-loop-check", attr: {"aria-hidden": "true"}}), "check");
     this.loopButton.onclick = () => this.showLoopMenu();
-    this.loopSummary = loopControls.createSpan({attr: {"aria-live": "polite"}});
     this.loopNotice = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
     this.player = this.panel.createEl("audio", {attr: {preload: "metadata", hidden: ""}});
     this.player.preservesPitch = true;
@@ -289,6 +301,9 @@ export class ScoreAudioPanel {
     const generation = this.playback.sourceGeneration;
     const state = this.loop.state;
     const enabled = state.kind === "range" && state.enabled;
+    if (state.kind !== "empty") {
+      menu.addItem(item => item.setTitle(loopPointSummary(state)).setIsLabel(true));
+    }
     const run = (action: () => string | null, mayActivate = false) => () => {
       if (generation !== this.playback.sourceGeneration || !this.canEditLoop() || this.panel.hidden) return;
       const error = action();
@@ -321,12 +336,21 @@ export class ScoreAudioPanel {
   private updateLoopControls(): void {
     this.loopButton.disabled = !this.canEditLoop();
     const state = this.loop.state;
-    const enabled = state.kind === "range" && state.enabled;
-    const a = state.kind === "empty" ? "—" : formatLoopTime(state.a);
-    const b = state.kind === "range" ? formatLoopTime(state.b) : "—";
-    const summary = `A ${a} · B ${b} · ${enabled ? "On" : "Off"}`;
-    if (this.loopSummary.textContent !== summary) this.loopSummary.setText(summary);
+    const duration = this.seek.disabled ? 0 : this.player.duration;
+    if (this.drawnLoop === state && this.drawnDuration === duration) return;
+    this.drawnLoop = state;
+    this.drawnDuration = duration;
+    const {a, b, enabled} = projectLoopTimeline(state, duration);
+    this.seekRail.toggleClass("is-active", enabled);
     this.loopButton.toggleClass("is-active", enabled);
+    this.loopA.hidden = a === null;
+    this.loopB.hidden = b === null;
+    this.loopBand.hidden = a === null || b === null;
+    this.seekRail.style.setProperty("--partitura-loop-a", `${a ?? 0}%`);
+    this.seekRail.style.setProperty("--partitura-loop-b", `${b ?? 0}%`);
+    const label = `A/B loop ${enabled ? "on" : "off"}${a === null ? "" : `: ${loopPointSummary(state)}`}`;
+    this.loopButton.setAttribute("aria-label", label);
+    this.loopButton.title = label;
   }
 
   private showSpeeds(): void {
@@ -545,6 +569,12 @@ function formatTime(seconds: number): string {
 function formatLoopTime(seconds: number): string {
   const tenths = Math.round(seconds * 10);
   return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}.${tenths % 10}`;
+}
+
+function loopPointSummary(state: AudioLoopState): string {
+  const a = state.kind === "empty" ? "—" : formatLoopTime(state.a);
+  const b = state.kind === "range" ? formatLoopTime(state.b) : "—";
+  return `A ${a} · B ${b}`;
 }
 
 const audioLoopErrors = {
