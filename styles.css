@@ -320,10 +320,6 @@
   background: var(--background-primary);
 }
 
-.partitura-toolbar .partitura-audio-toggle {
-  margin-inline-start: auto;
-}
-
 .partitura-audio-toggle.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
