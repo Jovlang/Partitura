@@ -5,7 +5,7 @@ export type AudioLoopState =
   | {readonly kind: "start"; readonly a: number}
   | {readonly kind: "range"; readonly a: number; readonly b: number; readonly enabled: boolean};
 
-type LoopError = "unavailable" | "invalid-position" | "missing-start" | "end-before-start" | "too-short";
+type LoopError = "unavailable" | "invalid-position" | "end-before-start" | "too-short";
 const emptyLoop: AudioLoopState = {kind: "empty"};
 
 function hasDuration(duration: number): boolean {
@@ -53,11 +53,11 @@ export class AudioLoopSession {
   setB(position: number, duration: number): LoopError | null {
     if (this.path === null || !hasDuration(duration)) return "unavailable";
     const state = this.state;
-    if (state.kind === "empty") return "missing-start";
-    if (!validPosition(position, duration) || !validPosition(state.a, duration)) return "invalid-position";
-    if (position <= state.a) return "end-before-start";
-    if (position < state.a + minAudioLoopSeconds) return "too-short";
-    this.write({kind: "range", a: state.a, b: position, enabled: true});
+    const a = state.kind === "empty" ? 0 : state.a;
+    if (!validPosition(position, duration) || !validPosition(a, duration)) return "invalid-position";
+    if (position <= a) return "end-before-start";
+    if (position < a + minAudioLoopSeconds) return "too-short";
+    this.write({kind: "range", a, b: position, enabled: true});
     return null;
   }
 

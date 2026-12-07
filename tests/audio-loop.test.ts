@@ -11,8 +11,9 @@ function session(): AudioLoopSession {
   return loop;
 }
 
-test("requires a selected track, known duration and a valid A before setting B", () => {
+test("requires a selected track and known duration to set A or B", () => {
   assert.equal(new AudioLoopSession().setA(0, 10), "unavailable");
+  assert.equal(new AudioLoopSession().setB(1, 10), "unavailable");
   const loop = session();
   for (const duration of [NaN, Infinity, 0, -1]) {
     assert.equal(loop.setA(0, duration), "unavailable");
@@ -21,8 +22,18 @@ test("requires a selected track, known duration and a valid A before setting B",
   for (const point of [NaN, Infinity, -1, 11]) {
     assert.equal(loop.setA(point, 10), "invalid-position");
   }
-  assert.equal(loop.setB(1, 10), "missing-start");
   assert.deepEqual(loop.state, {kind: "empty"});
+});
+
+test("setting B first defaults A to zero and activates a valid loop", () => {
+  const loop = session();
+  assert.equal(loop.setB(0, 10), "end-before-start");
+  assert.equal(loop.setB(0.49, 10), "too-short");
+  assert.equal(loop.setB(11, 10), "invalid-position");
+  assert.deepEqual(loop.state, {kind: "empty"});
+  assert.equal(loop.setB(0.5, 10), null);
+  assert.deepEqual(loop.state, {kind: "range", a: 0, b: 0.5, enabled: true});
+  assert.equal(loop.startOutsideRange(0.5), 0);
 });
 
 test("invalid B preserves A; accepts the minimum length and B at end of file", () => {

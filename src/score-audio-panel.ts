@@ -327,7 +327,7 @@ export class ScoreAudioPanel {
       const error = this.loop.setA(this.player.currentTime, this.player.duration);
       return error ? audioLoopErrors[error] : null;
     })));
-    menu.addItem(item => item.setTitle("Set B at current position").setDisabled(state.kind === "empty").onClick(run(() => {
+    menu.addItem(item => item.setTitle("Set B at current position").onClick(run(() => {
       const error = this.loop.setB(this.player.currentTime, this.player.duration);
       return error ? audioLoopErrors[error] : null;
     }, true)));
@@ -641,7 +641,6 @@ function loopPointSummary(state: AudioLoopState): string {
 const audioLoopErrors = {
   "unavailable": "Wait for the audio to load.",
   "invalid-position": "Choose a position within the track.",
-  "missing-start": "Set A before setting B.",
   "end-before-start": "B must be after A.",
   "too-short": `Leave at least ${minAudioLoopSeconds} seconds between A and B.`,
 };
