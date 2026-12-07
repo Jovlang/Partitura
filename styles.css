@@ -337,10 +337,22 @@
   padding: 2px 10px;
 }
 
-.partitura-performance > .partitura-audio-host,
 .partitura-audio-host[hidden],
 .partitura-audio-host audio[hidden] {
   display: none;
+}
+
+/* An open practice panel stays accessible in fullscreen; a closed one stays hidden. */
+.partitura-performance > .partitura-audio-host:not([hidden]) {
+  padding-top: calc(var(--partitura-safe-top) + 2px);
+  padding-left: calc(var(--partitura-safe-left) + 10px);
+  padding-right: calc(var(--partitura-safe-right) + 56px);
+}
+
+.partitura-performance > .partitura-audio-host:not([hidden]) ~ .partitura-viewer-body {
+  position: relative;
+  inset: auto;
+  margin: 0 var(--partitura-safe-right) var(--partitura-safe-bottom) var(--partitura-safe-left);
 }
 
 .partitura-audio-controls {
@@ -350,7 +362,8 @@
   min-height: 32px;
 }
 
-.partitura-audio-controls button {
+.partitura-audio-controls button,
+.partitura-audio-loop-controls button {
   align-items: center;
   background: transparent;
   box-shadow: none;
@@ -361,14 +374,39 @@
   padding: 0 5px;
 }
 
-.partitura-audio-controls button:hover:not(:disabled) {
+.partitura-audio-controls button:hover:not(:disabled),
+.partitura-audio-loop-controls button:hover:not(:disabled) {
   background: var(--background-modifier-hover);
 }
 
 .partitura-audio-controls button:focus-visible,
+.partitura-audio-loop-controls button:focus-visible,
 .partitura-audio-seek:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
+}
+
+.partitura-audio-loop-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.partitura-audio-loop-controls button.is-active:not(:disabled) {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+@media (pointer: coarse) {
+  .partitura-audio-loop-controls button {
+    min-width: 44px;
+    height: 44px;
+    justify-content: center;
+  }
 }
 
 .partitura-audio-controls .partitura-audio-title {

@@ -1,4 +1,6 @@
 import {App, FuzzySuggestModal, Menu, Modal, Setting, TFile, setIcon} from "obsidian";
+import {AudioLoopSession, minAudioLoopSeconds} from "./audio-loop";
+import {AudioLoopPlayback} from "./audio-loop-playback";
 import {
   audioSidecarSuffix, isAudioPath, maxAudioSidecarBytes, parseScoreAudio,
   relativeAudioPath, resolveAudioPath, serializeScoreAudio,
@@ -69,6 +71,14 @@ export class ScoreAudioPanel {
   private readonly seek: HTMLInputElement;
   private readonly time: HTMLElement;
   private readonly player: HTMLAudioElement;
+  private readonly loop = new AudioLoopSession();
+  private readonly playback: AudioLoopPlayback;
+  private readonly audioDocument: Document;
+  private readonly onVisibilityChange = () => this.playback.refreshFrame();
+  private readonly loopButton: HTMLButtonElement;
+  private readonly loopSummary: HTMLElement;
+  private readonly loopNotice: HTMLElement;
+  private loopMenu: Menu | null = null;
   private readonly bookmarks: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
   private rate = 1;
@@ -113,30 +123,61 @@ export class ScoreAudioPanel {
     });
     setIcon(this.bookmarks, "bookmark");
     this.bookmarks.onclick = () => this.showMarkers();
+    const loopControls = this.panel.createDiv({cls: "partitura-audio-loop-controls"});
+    this.loopButton = loopControls.createEl("button", {
+      text: "A/B", attr: {type: "button", "aria-label": "A/B loop", "aria-haspopup": "menu"},
+    });
+    this.loopButton.onclick = () => this.showLoopMenu();
+    this.loopSummary = loopControls.createSpan({attr: {"aria-live": "polite"}});
+    this.loopNotice = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
     this.player = this.panel.createEl("audio", {attr: {preload: "metadata", hidden: ""}});
     this.player.preservesPitch = true;
     // Older WebKit versions expose the prefixed pitch control.
     const webkit = this.player as HTMLAudioElement & {webkitPreservesPitch?: boolean};
     if ("webkitPreservesPitch" in webkit) webkit.webkitPreservesPitch = true;
     this.status = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
+    this.audioDocument = this.panel.ownerDocument;
+    const frameWindow = this.audioDocument.defaultView ?? window;
+    this.playback = new AudioLoopPlayback(this.player, this.loop, {
+      available: () => this.audioAvailable(),
+      visible: () => this.audioDocument.visibilityState === "visible",
+      requestFrame: callback => frameWindow.requestAnimationFrame(callback),
+      cancelFrame: id => frameWindow.cancelAnimationFrame(id),
+      playFailed: () => {
+        this.status.setText("Could not start playback. Check the audio file and try again.");
+        this.updateTransport();
+      },
+    });
+    this.audioDocument.addEventListener("visibilitychange", this.onVisibilityChange);
     this.player.onerror = () => {
-      if (this.player.hasAttribute("src")) this.status.setText("Could not play this file. Check that it has synced and that this device supports its format.");
+      if (this.disposed || !this.player.hasAttribute("src") || !this.player.error) return;
+      this.playback.failSource();
+      this.status.setText("Could not play this file. Check that it has synced and that this device supports its format.");
       this.updateTransport();
     };
     this.play.onclick = () => {
-      if (!this.player.paused) {
-        this.player.pause();
-        return;
-      }
-      this.startPlayback();
-    };
-    this.seek.oninput = () => {
-      if (!this.seek.disabled) this.player.currentTime = Number(this.seek.value);
+      if (this.playback.playing) this.playback.pause();
+      else this.playback.start();
       this.updateTransport();
     };
-    this.player.onloadedmetadata = () => { this.applyRate(); this.updateTransport(); };
-    for (const event of ["timeupdate", "durationchange", "play", "pause", "ended", "emptied"]) {
-      this.player.addEventListener(event, () => this.updateTransport());
+    this.seek.oninput = () => {
+      if (!this.seek.disabled) this.playback.manualSeek(Number(this.seek.value));
+      this.updateTransport();
+    };
+    this.player.onloadedmetadata = () => {
+      this.revalidateLoop();
+      this.applyRate();
+      this.updateTransport();
+    };
+    this.player.addEventListener("durationchange", () => this.revalidateLoop());
+    this.player.addEventListener("timeupdate", () => this.playback.checkBoundary());
+    this.player.addEventListener("ended", () => this.playback.ended());
+    this.player.addEventListener("seeked", () => this.playback.seeked());
+    for (const event of ["playing", "pause", "emptied"]) {
+      this.player.addEventListener(event, () => this.playback.refreshFrame());
+    }
+    for (const event of ["timeupdate", "durationchange", "play", "playing", "pause", "ended", "seeked", "emptied"]) {
+      this.player.addEventListener(event, () => { if (!this.disposed) this.updateTransport(); });
     }
     this.render();
     void this.load();
@@ -145,6 +186,7 @@ export class ScoreAudioPanel {
   toggle(): boolean {
     if (this.disposed) return false;
     this.panel.hidden = !this.panel.hidden;
+    if (this.panel.hidden) this.loopMenu?.hide();
     if (!this.panel.hidden && !this.player.hasAttribute("src")) this.select(this.selected);
     return !this.panel.hidden;
   }
@@ -172,28 +214,28 @@ export class ScoreAudioPanel {
     menu.showAtPosition({x: rect.left, y: rect.bottom}, this.trackTitle.ownerDocument);
   }
 
-  private startPlayback(): void {
-    if (this.disposed || !this.player.hasAttribute("src")) return;
-    const path = this.player.src;
-    void this.player.play().catch((error: unknown) => {
-      const aborted = error !== null && typeof error === "object" && "name" in error && error.name === "AbortError";
-      if (!this.disposed && this.player.src === path && !aborted) {
-        this.status.setText("Could not start playback. Check the audio file and try again.");
-      }
-    });
+  private audioAvailable(): boolean {
+    return !this.disposed && this.player.hasAttribute("src") && !this.player.error;
+  }
+
+  private revalidateLoop(): void {
+    if (!this.audioAvailable() || this.player.readyState < this.player.HAVE_METADATA) return;
+    this.loop.revalidate(this.player.duration);
+    this.playback.loopChanged();
   }
 
   private showMarkers(): void {
     const track = this.data.tracks[this.selected];
     if (!track) return;
     const menu = new Menu();
+    const generation = this.playback.sourceGeneration;
     const markers = [...(track.markers ?? [])].sort((a, b) => a.seconds - b.seconds);
     for (const marker of markers) {
       menu.addItem(item => item.setTitle(formatTime(marker.seconds) + " · " + marker.label)
         .setDisabled(this.seek.disabled || marker.seconds > this.player.duration).onClick(() => {
-          if (this.data.tracks[this.selected]?.path !== track.path || this.seek.disabled) return;
-          this.player.currentTime = Math.min(marker.seconds, this.player.duration);
-          if (this.markerPlayback.get() && this.player.paused) this.startPlayback();
+          if (generation !== this.playback.sourceGeneration || this.seek.disabled) return;
+          this.playback.manualSeek(Math.min(marker.seconds, this.player.duration));
+          if (this.markerPlayback.get() && this.player.paused) this.playback.start();
           this.updateTransport();
         }));
     }
@@ -233,6 +275,60 @@ export class ScoreAudioPanel {
     }, true);
   }
 
+  private canEditLoop(): boolean {
+    return !this.busy && this.audioAvailable() && this.player.readyState >= this.player.HAVE_METADATA &&
+      Number.isFinite(this.player.duration) && this.player.duration > 0;
+  }
+
+  private showLoopMenu(): void {
+    if (!this.canEditLoop()) return;
+    this.loopMenu?.hide();
+    const menu = new Menu();
+    this.loopMenu = menu;
+    menu.onHide(() => { if (this.loopMenu === menu) this.loopMenu = null; });
+    const generation = this.playback.sourceGeneration;
+    const state = this.loop.state;
+    const enabled = state.kind === "range" && state.enabled;
+    const run = (action: () => string | null, mayActivate = false) => () => {
+      if (generation !== this.playback.sourceGeneration || !this.canEditLoop() || this.panel.hidden) return;
+      const error = action();
+      this.loopNotice.setText(error ?? "");
+      if (!error) this.playback.loopChanged(mayActivate);
+      this.updateTransport();
+    };
+    menu.addItem(item => item.setTitle("Set A at current position").onClick(run(() => {
+      const error = this.loop.setA(this.player.currentTime, this.player.duration);
+      return error ? audioLoopErrors[error] : null;
+    })));
+    menu.addItem(item => item.setTitle("Set B at current position").setDisabled(state.kind === "empty").onClick(run(() => {
+      const error = this.loop.setB(this.player.currentTime, this.player.duration);
+      return error ? audioLoopErrors[error] : null;
+    }, true)));
+    menu.addSeparator();
+    menu.addItem(item => item.setTitle("Repeat A/B").setChecked(enabled).setDisabled(state.kind !== "range").onClick(run(() => {
+      if (this.loop.state.kind === "range" && this.loop.state.enabled) this.loop.disable();
+      else if (!this.loop.enable(this.player.duration)) return "Set valid A and B points first.";
+      return null;
+    }, true)));
+    menu.addItem(item => item.setTitle("Clear A/B").setDisabled(state.kind === "empty").onClick(run(() => {
+      this.loop.clear();
+      return null;
+    })));
+    const rect = this.loopButton.getBoundingClientRect();
+    menu.showAtPosition({x: rect.left, y: rect.bottom}, this.loopButton.ownerDocument);
+  }
+
+  private updateLoopControls(): void {
+    this.loopButton.disabled = !this.canEditLoop();
+    const state = this.loop.state;
+    const enabled = state.kind === "range" && state.enabled;
+    const a = state.kind === "empty" ? "—" : formatLoopTime(state.a);
+    const b = state.kind === "range" ? formatLoopTime(state.b) : "—";
+    const summary = `A ${a} · B ${b} · ${enabled ? "On" : "Off"}`;
+    if (this.loopSummary.textContent !== summary) this.loopSummary.setText(summary);
+    this.loopButton.toggleClass("is-active", enabled);
+  }
+
   private showSpeeds(): void {
     const menu = new Menu();
     for (const rate of rates) {
@@ -247,6 +343,8 @@ export class ScoreAudioPanel {
 
   dispose(): void {
     this.disposed = true;
+    this.audioDocument.removeEventListener("visibilitychange", this.onVisibilityChange);
+    this.loop.dispose();
     this.modal?.close();
     this.modal = null;
     this.resetPlayer();
@@ -288,8 +386,8 @@ export class ScoreAudioPanel {
   }
 
   private updateTransport(): void {
-    const available = this.player.hasAttribute("src") && !this.player.error;
-    const playing = !this.player.paused && !this.player.ended;
+    const available = this.audioAvailable();
+    const playing = this.playback.playing;
     const duration = Number.isFinite(this.player.duration) ? this.player.duration : 0;
     const current = duration ? this.player.currentTime : 0;
     const action = playing ? "Pause" : "Play";
@@ -304,8 +402,12 @@ export class ScoreAudioPanel {
     this.seek.value = String(current);
     this.seek.setAttribute("aria-valuetext", formatTime(current) + " / " + formatTime(duration));
     this.time.setText(formatTime(current) + " / " + formatTime(duration));
+    this.updateLoopControls();
   }
   private resetPlayer(): void {
+    this.playback.resetSource();
+    this.loopMenu?.hide();
+    this.loopNotice.empty();
     this.player.pause();
     if (this.player.hasAttribute("src")) {
       this.player.removeAttribute("src");
@@ -316,12 +418,13 @@ export class ScoreAudioPanel {
   private select(index: number): void {
     this.selected = index;
     this.resetPlayer();
+    const track = this.data.tracks[index];
+    const path = track ? resolveAudioPath(this.scorePath, track.path) : null;
+    this.loop.select(path);
     this.render();
     if (!this.editable) return;
     this.status.setText("");
-    const track = this.data.tracks[index];
     if (!track || this.panel.hidden) return;
-    const path = resolveAudioPath(this.scorePath, track.path);
     const file = path && this.app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile)) {
       this.status.setText("Audio file not found. Sync it, or add its new location and unlink this entry.");
@@ -417,6 +520,10 @@ export class ScoreAudioPanel {
     finally {
       this.busy = false;
       if (!this.disposed) {
+        if (!error) {
+          const linkedPaths = this.data.tracks.map(track => resolveAudioPath(this.scorePath, track.path));
+          this.loop.forgetUnlinked(new Set(linkedPaths.filter(path => path !== null)));
+        }
         const next = selected >= 0 && selected < this.data.tracks.length ? selected : (this.data.tracks.length ? 0 : -1);
         if (keepPlayback) {
           if (!error) this.selected = next;
@@ -434,5 +541,18 @@ function formatTime(seconds: number): string {
   const n = Math.max(0, Math.floor(seconds));
   return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 }
+
+function formatLoopTime(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, "0")}.${tenths % 10}`;
+}
+
+const audioLoopErrors = {
+  "unavailable": "Wait for the audio to load.",
+  "invalid-position": "Choose a position within the track.",
+  "missing-start": "Set A before setting B.",
+  "end-before-start": "B must be after A.",
+  "too-short": `Leave at least ${minAudioLoopSeconds} seconds between A and B.`,
+};
 
 function messageOf(error: unknown): string { return error instanceof Error ? error.message : String(error); }
