@@ -330,6 +330,8 @@
 }
 
 .partitura-audio-host {
+  --partitura-audio-loop-accent: #2dd4bf;
+  --partitura-audio-on-loop-accent: #042f2e;
   background: var(--background-secondary);
   border-bottom: 1px solid var(--background-modifier-border);
   container-type: inline-size;
@@ -391,8 +393,8 @@
 }
 
 .partitura-audio-controls .partitura-audio-loop-button.is-active:not(:disabled) {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
+  background: var(--partitura-audio-loop-accent);
+  color: var(--partitura-audio-on-loop-accent);
 }
 
 .partitura-audio-loop-check {
@@ -467,7 +469,7 @@
 }
 
 .partitura-audio-rail.is-active {
-  color: var(--interactive-accent);
+  color: var(--partitura-audio-loop-accent);
 }
 
 .partitura-audio-loop-band {
@@ -481,7 +483,7 @@
 }
 
 .partitura-audio-rail.is-active .partitura-audio-loop-band {
-  background: color-mix(in srgb, currentColor 55%, transparent);
+  background: color-mix(in srgb, currentColor 38%, transparent);
   border-block-style: solid;
 }
 
@@ -503,6 +505,14 @@
   height: 7px;
   transform: translateX(-50%);
   background: currentColor;
+}
+
+.partitura-audio-rail.is-active .partitura-audio-loop-mark {
+  color: color-mix(in srgb, var(--text-normal) 70%, var(--partitura-audio-loop-accent));
+}
+
+.partitura-audio-rail.is-active .partitura-audio-loop-mark::before {
+  background: var(--partitura-audio-loop-accent);
 }
 
 /* Stagger labels so that even a very short interval has two readable endpoints. */
