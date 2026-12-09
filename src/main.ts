@@ -1,5 +1,6 @@
 import {
   App,
+  FileView,
   Notice,
   Platform,
   Plugin,
@@ -28,10 +29,12 @@ import {rememberReadingPosition, restoreReadingPosition} from "./reading-positio
 import {SaveCoordinator} from "./save-coordinator";
 import type {ViewerState, ViewMode} from "./viewer-layout";
 import {Experimental4sbModal} from "./experimental-4sb";
+import {installDefaultPdfReader} from "./default-pdf-reader";
 
 export default class PartituraPlugin extends Plugin {
   private unloading = false;
   private libraryOpening?: Promise<WorkspaceLeaf | null>;
+  private removeDefaultPdfReader?: () => void;
   private pluginSettings: PartituraSettings = normalizeSettings(null);
   private readonly dataSaves = new SaveCoordinator(
     () => this.saveData(this.pluginSettings),
@@ -77,6 +80,7 @@ export default class PartituraPlugin extends Plugin {
         new Notice(`Partitura could not open the score: ${messageOf(error)}`);
       });
     }));
+    if (this.pluginSettings.defaultPdfReader) this.enableDefaultPdfReaderRouting();
     this.app.workspace.onLayoutReady(() => this.showScoreLibrary(false));
     this.addCommand({
       id: "show-score-library",
@@ -259,6 +263,14 @@ export default class PartituraPlugin extends Plugin {
             .setIcon("music-2")
             .onClick(() => this.openScore(file, leaf));
         });
+        if (this.pluginSettings.defaultPdfReader || leaf?.getViewState().type === VIEW_TYPE_PARTITURA) {
+          menu.addItem((item) => {
+            item
+              .setTitle("Open in Obsidian PDF viewer")
+              .setIcon("file-text")
+              .onClick(() => this.openScore(file, leaf, "pdf"));
+          });
+        }
       })
     );
 
@@ -283,6 +295,7 @@ export default class PartituraPlugin extends Plugin {
 
   onunload(): void {
     this.unloading = true;
+    this.removeDefaultPdfReader?.();
     for (const {view} of this.app.workspace.getLeavesOfType(VIEW_TYPE_PARTITURA)) {
       if (view instanceof PartituraView) view.exitPerformanceMode();
     }
@@ -356,6 +369,27 @@ export default class PartituraPlugin extends Plugin {
 
   getSettings(): PartituraSettings {
     return this.pluginSettings;
+  }
+
+  async setDefaultPdfReader(enabled: boolean): Promise<void> {
+    this.pluginSettings = {...this.pluginSettings, defaultPdfReader: enabled};
+    if (enabled) this.enableDefaultPdfReaderRouting();
+    await this.persistSettings();
+  }
+
+  private enableDefaultPdfReaderRouting(): void {
+    this.removeDefaultPdfReader ??= installDefaultPdfReader(
+      WorkspaceLeaf.prototype,
+      VIEW_TYPE_PARTITURA,
+      (leaf, file) => {
+        if (!this.pluginSettings.defaultPdfReader || !isPdf(file) || leaf.view.app !== this.app) return false;
+        // Don't take over linked sidebars or another file view that explicitly accepts PDFs.
+        const view = leaf.view;
+        return !(view instanceof FileView && view.canAcceptExtension(file.extension))
+          || view.getViewType() === "pdf" || view.getViewType() === VIEW_TYPE_PARTITURA;
+      },
+      (leaf) => this.app.workspace.activeLeaf === leaf
+    );
   }
 
   async setHighMemoryDesktopCache(enabled: boolean): Promise<void> {
@@ -438,10 +472,10 @@ export default class PartituraPlugin extends Plugin {
     await this.openScore(file, target);
   }
 
-  private async openScore(file: TFile, leaf?: WorkspaceLeaf): Promise<void> {
+  private async openScore(file: TFile, leaf?: WorkspaceLeaf, viewType = VIEW_TYPE_PARTITURA): Promise<void> {
     const target = leaf ?? this.app.workspace.getLeaf(false);
     await target.setViewState({
-      type: VIEW_TYPE_PARTITURA,
+      type: viewType,
       state: {file: file.path},
       active: true
     });
@@ -454,8 +488,17 @@ class PartituraSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  private cacheSettings(): Array<{name: string; desc: string; render: (setting: Setting) => void}> {
+  private settings(): Array<{name: string; desc: string; render: (setting: Setting) => void}> {
     return [
+      {
+        name: "Use Partitura as default PDF reader",
+        desc: "Open PDFs in Partitura by default. PDF embeds and links to specific pages or selections still use Obsidian’s viewer.",
+        render: (setting) => {
+          setting.addToggle((toggle) => toggle
+            .setValue(this.plugin.getSettings().defaultPdfReader)
+            .onChange((enabled) => this.plugin.setDefaultPdfReader(enabled)));
+        }
+      },
       {
         name: "High-memory desktop cache",
         desc: "Keep rendered score pages in RAM across navigation and background tabs. Recommended only on desktops with ample memory; mobile always uses bounded eviction.",
@@ -487,13 +530,13 @@ class PartituraSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionRender[] {
-    return this.cacheSettings();
+    return this.settings();
   }
 
   // Obsidian versions before 1.13 use the same controls through display().
   display(): void {
     this.containerEl.empty();
-    for (const {name, desc, render} of this.cacheSettings()) {
+    for (const {name, desc, render} of this.settings()) {
       render(new Setting(this.containerEl).setName(name).setDesc(desc));
     }
   }

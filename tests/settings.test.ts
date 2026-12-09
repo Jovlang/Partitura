@@ -77,3 +77,9 @@ test("starting playback from a marker is opt-in and persists", () => {
   assert.equal(normalizeSettings({playOnAudioMarker: "true"}).playOnAudioMarker, false);
   assert.equal(normalizeSettings({playOnAudioMarker: true}).playOnAudioMarker, true);
 });
+
+test("using Partitura as the default PDF reader is opt-in and persists", () => {
+  assert.equal(normalizeSettings({}).defaultPdfReader, false);
+  assert.equal(normalizeSettings({defaultPdfReader: "true"}).defaultPdfReader, false);
+  assert.equal(normalizeSettings(JSON.parse(JSON.stringify({defaultPdfReader: true}))).defaultPdfReader, true);
+});

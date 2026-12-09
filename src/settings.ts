@@ -18,6 +18,7 @@ export interface PartituraSettings {
   eraserMode: EraserMode;
   fingerDrawingEnabled: boolean;
   playOnAudioMarker: boolean;
+  defaultPdfReader: boolean;
   highMemoryDesktopCache: boolean;
   desktopCacheBudgetMb: number;
   readingPositions: ReadingPosition[];
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: PartituraSettings = {
   eraserMode: "stroke",
   fingerDrawingEnabled: false,
   playOnAudioMarker: false,
+  defaultPdfReader: false,
   highMemoryDesktopCache: false,
   desktopCacheBudgetMb: 1024,
   recentScores: [],
@@ -95,6 +97,7 @@ export function normalizeSettings(value: unknown): PartituraSettings {
     eraserMode: value.eraserMode === "precision" ? "precision" : "stroke",
     fingerDrawingEnabled: value.fingerDrawingEnabled === true,
     playOnAudioMarker: value.playOnAudioMarker === true,
+    defaultPdfReader: value.defaultPdfReader === true,
     highMemoryDesktopCache: value.highMemoryDesktopCache === true,
     desktopCacheBudgetMb: normalizeDesktopCacheBudget(value.desktopCacheBudgetMb),
     recentScores: normalizeRecentScores(value.recentScores),

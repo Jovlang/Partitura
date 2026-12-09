@@ -20,6 +20,7 @@ Partitura runs in Obsidian on desktop and mobile. It is in active beta developme
 ## Find and open scores
 
 - Right-click a vault PDF and choose **Open in Partitura**, or open a PDF and run **Partitura: Open active PDF in Partitura** from the command palette.
+- To open PDFs in Partitura automatically, turn on **Settings → Partitura → Use Partitura as default PDF reader**. This is off by default and changes future opens, not existing tabs. Use **Open in Obsidian PDF viewer** in the PDF context menu to override it for one PDF. Inline embeds and links to PDF pages or selections still use the built-in viewer.
 - Use the music icon in the Obsidian ribbon or **Partitura: Open score switcher** to search every PDF in the vault. The switcher shows recently opened PDFs first when the search box is empty.
 - Browse the **Partitura scores** tab in the left sidebar and filter by title or folder. Run **Partitura: Show score library** to reopen the tab.
 
