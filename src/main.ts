@@ -492,7 +492,7 @@ class PartituraSettingTab extends PluginSettingTab {
     return [
       {
         name: "Use Partitura as default PDF reader",
-        desc: "Open PDFs in Partitura by default. PDF embeds and links to specific pages or selections still use Obsidian’s viewer.",
+        desc: "Open PDFs and links to individual PDF pages in Partitura. PDF embeds and text-selection links still use Obsidian’s viewer.",
         render: (setting) => {
           setting.addToggle((toggle) => toggle
             .setValue(this.plugin.getSettings().defaultPdfReader)

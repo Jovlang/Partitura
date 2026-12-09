@@ -12,6 +12,7 @@ import {
 } from "obsidian";
 import {AnnotationStore, PreparedAnnotationSave} from "./annotation-store";
 import {drawPageAnnotations} from "./annotation-renderer";
+import {pdfPageFromSubpath} from "./default-pdf-reader";
 import {precisionErase, strokeIntersectsEraser} from "./eraser";
 import {shouldRecordSample, simplifyStrokePoints} from "./simplify";
 import {SaveCoordinator} from "./save-coordinator";
@@ -190,6 +191,13 @@ export class PartituraView extends FileView {
 
   goToPage(pageNumber: number): void {
     this.navigationController?.goToPage(pageNumber);
+  }
+
+  setEphemeralState(state: unknown): void {
+    super.setEphemeralState(state);
+    if (typeof state !== "object" || state === null || !("subpath" in state)) return;
+    const page = pdfPageFromSubpath(state.subpath);
+    if (page !== undefined) this.goToPage(page);
   }
 
   navigateNext(): void {
