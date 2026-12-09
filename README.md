@@ -8,7 +8,31 @@ The original PDF stays intact. Partitura stores annotations, page bookmarks, and
 
 ![Partitura showing the score library, a two-page spread of Carmina Burana with highlighted bass staves, and the practice audio markers menu](Partitura.png)
 
-Partitura runs in Obsidian on desktop and mobile. It is in active beta development, and testing on physical iPads is ongoing.
+## A note for every piece
+
+Each musical work can have its own Obsidian note containing:
+
+- Tags and properties for categorization
+- Rehearsal notes and personal observations
+- Performance history and concert references
+- Links to the corresponding PDF score(s)
+
+The PDF remains an ordinary file in the Obsidian vault. Partitura provides the dedicated environment for reading and working with the score.
+
+## Backlinks connect scores to their context
+
+Obsidian's backlink functionality provides a useful connection between notes and scores.
+
+When a PDF is open in Partitura, the backlinks pane shows which Obsidian notes reference that particular file.
+
+A single score can therefore be associated with multiple contexts without duplicating the document or its metadata.
+
+For example, *O Carmina Burana* might be referenced by:
+
+- A note about the musical work itself, containing tags and rehearsal notes.
+- A note about the concert where the piece will be performed.
+
+Both notes link to the same PDF. Partitura exposes these relationships through Obsidian's backlinks pane.
 
 ## Install for development
 
