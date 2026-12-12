@@ -3,11 +3,11 @@ const DECAY_MS = 340;
 const MIN_SPEED = 0.05;
 const MAX_SPEED = 4.5;
 
-/** Scroll the viewport without letting the browser pan a Pencil contact. */
+/** Pan the viewport with a finger or a secondary mouse drag, but not a Pencil contact. */
 export class FingerPan {
   private gesture: {
     pointerId: number; lastX: number; lastY: number; lastTime: number;
-    dragging: boolean; vx: number; vy: number;
+    mouse: boolean; dragging: boolean; vx: number; vy: number;
   } | null = null;
   private frame: number | null = null;
 
@@ -16,11 +16,13 @@ export class FingerPan {
     private readonly enabled: () => boolean,
     private readonly canCoast: () => boolean = () => true,
     private readonly frames: Pick<Window, "requestAnimationFrame" | "cancelAnimationFrame"> | null =
-      viewport.ownerDocument?.defaultView ?? null
+      viewport.ownerDocument?.defaultView ?? null,
+    private readonly mouseEnabled: () => boolean = () => false
   ) {
     viewport.addEventListener("pointerdown", this.stopCoast, true);
     viewport.addEventListener("pointerdown", this.down);
     viewport.addEventListener("wheel", this.stopCoast, {passive: true});
+    viewport.addEventListener("contextmenu", this.contextMenu);
     viewport.addEventListener("pointermove", this.move);
     viewport.addEventListener("pointerup", this.end);
     viewport.addEventListener("pointercancel", this.end);
@@ -41,25 +43,34 @@ export class FingerPan {
     this.viewport.removeEventListener("pointerdown", this.stopCoast, true);
     this.viewport.removeEventListener("pointerdown", this.down);
     this.viewport.removeEventListener("wheel", this.stopCoast);
+    this.viewport.removeEventListener("contextmenu", this.contextMenu);
     this.viewport.removeEventListener("pointermove", this.move);
     this.viewport.removeEventListener("pointerup", this.end);
     this.viewport.removeEventListener("pointercancel", this.end);
     this.viewport.removeEventListener("lostpointercapture", this.end);
   }
 
+  private readonly contextMenu = (event: MouseEvent): void => {
+    // Some platforms open the context menu on button-down, before a drag can start.
+    if (event.button === 2 && this.mouseEnabled()) event.preventDefault();
+  };
+
   private readonly down = (event: PointerEvent): void => {
-    if (event.pointerType !== "touch" || this.gesture || !this.enabled()) return;
+    if (this.gesture) return;
+    const mouse = event.pointerType === "mouse" && event.button === 2;
+    if (!(mouse ? this.mouseEnabled() : event.pointerType === "touch" && this.enabled())) return;
+    if (mouse) event.preventDefault();
     this.viewport.setPointerCapture(event.pointerId);
     this.gesture = {
       pointerId: event.pointerId, lastX: event.clientX, lastY: event.clientY,
-      lastTime: event.timeStamp, dragging: false, vx: 0, vy: 0
+      lastTime: event.timeStamp, mouse, dragging: false, vx: 0, vy: 0
     };
   };
 
   private readonly move = (event: PointerEvent): void => {
     const gesture = this.gesture;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
-    if (!this.enabled()) {
+    if (gesture.mouse ? !this.mouseEnabled() || !(event.buttons & 2) : !this.enabled()) {
       this.reset();
       return;
     }
@@ -69,12 +80,14 @@ export class FingerPan {
     gesture.dragging = true;
     gesture.lastX = event.clientX;
     gesture.lastY = event.clientY;
-    const dt = Math.max(1, event.timeStamp - gesture.lastTime);
-    gesture.lastTime = event.timeStamp;
-    const speed = Math.hypot(dx, dy) / dt;
-    const scale = speed > MAX_SPEED ? MAX_SPEED / speed : 1;
-    gesture.vx = dx / dt * scale;
-    gesture.vy = dy / dt * scale;
+    if (!gesture.mouse) {
+      const dt = Math.max(1, event.timeStamp - gesture.lastTime);
+      gesture.lastTime = event.timeStamp;
+      const speed = Math.hypot(dx, dy) / dt;
+      const scale = speed > MAX_SPEED ? MAX_SPEED / speed : 1;
+      gesture.vx = dx / dt * scale;
+      gesture.vy = dy / dt * scale;
+    }
     this.viewport.scrollLeft += dx;
     this.viewport.scrollTop += dy;
   };
@@ -86,7 +99,7 @@ export class FingerPan {
     const gesture = this.gesture;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     this.reset();
-    if (event.type === "pointerup" && gesture.dragging && this.enabled()) {
+    if (!gesture.mouse && event.type === "pointerup" && gesture.dragging && this.enabled()) {
       const idle = Math.max(0, event.timeStamp - gesture.lastTime);
       const freshness = Math.max(0, 1 - idle / RELEASE_WINDOW_MS);
       this.coast(gesture.vx * freshness, gesture.vy * freshness, event.timeStamp);

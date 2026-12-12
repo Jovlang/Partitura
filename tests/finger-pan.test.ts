@@ -15,21 +15,21 @@ class TestViewport extends EventTarget {
   hasPointerCapture(id: number): boolean { return this.captured === id; }
   releasePointerCapture(): void { this.captured = null; }
 
-  pointer(type: string, pointerId: number, clientY: number, pointerType = "touch", clientX = 0, timeStamp = 0): void {
-    const event = Object.assign(new Event(type), {pointerId, clientX, clientY, pointerType});
+  pointer(type: string, pointerId: number, clientY: number, pointerType = "touch", clientX = 0, timeStamp = 0, button = 0, buttons = 0): void {
+    const event = Object.assign(new Event(type), {pointerId, clientX, clientY, pointerType, button, buttons});
     Object.defineProperty(event, "timeStamp", {value: timeStamp});
     this.dispatchEvent(event);
   }
 }
 
-function setupCoast(canCoast?: () => boolean) {
+function setupCoast(canCoast?: () => boolean, mouseEnabled?: () => boolean, touchEnabled = () => true) {
   const viewport = new TestViewport();
   const pending = new Map<number, FrameRequestCallback>();
   let id = 0;
-  const pan = new FingerPan(viewport as unknown as HTMLElement, () => true, canCoast, {
+  const pan = new FingerPan(viewport as unknown as HTMLElement, touchEnabled, canCoast, {
     requestAnimationFrame: (callback) => { pending.set(++id, callback); return id; },
     cancelAnimationFrame: (id) => { pending.delete(id); }
-  });
+  }, mouseEnabled);
   return {
     viewport, pan, pending,
     step(time: number) {
@@ -44,6 +44,44 @@ function setupCoast(canCoast?: () => boolean) {
     }
   };
 }
+
+test("right mouse drag pans on both axes without coasting or requiring touch panning", () => {
+  const {viewport, pending} = setupCoast(undefined, () => true, () => false);
+  viewport.pointer("pointerdown", 1, 200, "mouse", 100, 0, 0, 1);
+  assert.equal(viewport.captured, null);
+  viewport.pointer("pointermove", 1, 176, "mouse", 84, 24, -1, 1);
+  assert.equal(viewport.scrollTop, 100);
+  viewport.pointer("pointerdown", 1, 200, "mouse", 100, 30, 2, 2);
+  assert.equal(viewport.captured, 1);
+  viewport.pointer("pointermove", 1, 176, "mouse", 84, 54, -1, 2);
+  assert.equal(viewport.scrollLeft, 116);
+  assert.equal(viewport.scrollTop, 124);
+  viewport.pointer("pointerup", 1, 176, "mouse", 84, 58, 2);
+  assert.equal(viewport.captured, null);
+  assert.equal(pending.size, 0);
+});
+
+test("secondary-button release ends panning even if another mouse button stays down", () => {
+  const {viewport} = setupCoast(undefined, () => true);
+  viewport.pointer("pointerdown", 1, 200, "mouse", 100, 0, 2, 2);
+  viewport.pointer("pointermove", 1, 170, "mouse", 100, 24, 2, 1);
+  assert.equal(viewport.captured, null);
+  assert.equal(viewport.scrollTop, 100);
+});
+
+test("the right-click menu is suppressed only where mouse panning is enabled", () => {
+  let enabled = true;
+  const {viewport, pan} = setupCoast(undefined, () => enabled);
+  const opensMenu = (button: number) =>
+    viewport.dispatchEvent(Object.assign(new Event("contextmenu", {cancelable: true}), {button}));
+  assert.equal(opensMenu(2), false);
+  assert.equal(opensMenu(0), true);
+  enabled = false;
+  assert.equal(opensMenu(2), true);
+  enabled = true;
+  pan.dispose();
+  assert.equal(opensMenu(2), true);
+});
 
 test("a flick coasts on both axes, slows down, and comes to rest", () => {
   const {viewport, pending, step, drag} = setupCoast();

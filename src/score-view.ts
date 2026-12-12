@@ -364,7 +364,13 @@ export class PartituraView extends FileView {
     this.viewerBody = this.contentEl.createDiv({cls: "partitura-viewer-body"});
     this.thumbnailPane = this.viewerBody.createDiv({cls: "partitura-thumbnail-pane"});
     this.scoreContainer = this.viewerBody.createDiv({cls: "partitura-pages"});
-    this.fingerPan = new FingerPan(this.scoreContainer, () => this.canFingerPan(), () => !this.annotationGesture);
+    this.fingerPan = new FingerPan(
+      this.scoreContainer,
+      () => this.canFingerPan(),
+      () => !this.annotationGesture,
+      undefined,
+      () => !this.annotationGesture && this.canPanScore()
+    );
     this.pinchZoom = new PinchZoom(this.scoreContainer, (point) => {
       if (this.getFingerDrawingEnabled() || this.annotationGesture) return null;
       const session = this.surfaceManager?.startPinch(point, (zoom, anchor) => this.setZoom(zoom, anchor));
@@ -584,10 +590,12 @@ export class PartituraView extends FileView {
   }
 
   private canFingerPan(): boolean {
-    return !this.getFingerDrawingEnabled() && (
-      this.navigationController?.getState().viewMode === "continuous"
-      || (this.surfaceManager?.getZoom() ?? 1) > 1
-    );
+    return !this.getFingerDrawingEnabled() && this.canPanScore();
+  }
+
+  private canPanScore(): boolean {
+    return this.navigationController?.getState().viewMode === "continuous"
+      || (this.surfaceManager?.getZoom() ?? 1) > 1;
   }
 
   private setZoom(zoom: number, anchor?: ZoomAnchor): void {
