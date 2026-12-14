@@ -1,10 +1,16 @@
 # Partitura vs. forScore: feature gaps
 
-**Start with tappable repeat links.** A bookmark takes you to the right page. A repeat link also shows you exactly which measure to resume from, without opening a menu during a performance.
+**Implemented in 0.9.13:** [Non-destructive page editing](README.md#edit-pages).
 
 This comparison uses the [Partitura 0.9.12 README](https://github.com/Jovlang/Partitura/blob/0.9.12/README.md) and the [forScore manual](https://forscore.co/documentation/). **Missing** means Partitura does not document the feature. **Partial** means users can already accomplish part of the task. The suggested priorities reflect the needs of choral rehearsals and live performances.
 
-## First: navigation during performances
+## Page editing in 0.9.13
+
+Use **Edit pages** or right-click a thumbnail to crop, deskew, remove, and restore pages. The reader and exported PDF reflect these edits. The original PDF and page numbers used by bookmarks and annotations stay intact. Experimental 4SB overlays are not supported by the editor.
+
+**Practical test:** Straighten and crop an annotated scan, remove a cover and a blank page, then reopen the score. Check that the markings still line up and a bookmark still opens the right measure. Export a PDF and verify that it matches the reader. Restore both pages and confirm the original PDF is unchanged.
+
+## Next: navigation during performances
 
 | Priority | Feature | Status and remaining work |
 |---|---|---|
@@ -14,9 +20,9 @@ This comparison uses the [Partitura 0.9.12 README](https://github.com/Jovlang/Pa
 | 4 | [Half-page turns](https://forscore.co/features-of-the-year-2017/) | **Missing.** Show the top of the next page while keeping the final system of the current page visible. Complete the turn on the next tap. |
 | 5 | [Pedal and MIDI controls](https://forscore.co/) | **Partial.** Standard page-turn keys already work. Test a pedal that sends keystrokes on iPad before building a dedicated integration. Configurable actions and direct MIDI control are still missing. |
 
-**Practical test for priorities 1–3:** From a concert note, open a movement in the middle of a PDF collection. Follow a repeat link back to the correct measure. Then turn from the last page of the movement to the next piece in a different PDF without leaving full screen.
+**Practical test for navigation items 1–3:** From a concert note, open a movement in the middle of a PDF collection. Follow a repeat link back to the correct measure. Then turn from the last page of the movement to the next piece in a different PDF without leaving full screen.
 
-## Next: practice and score preparation
+## Later: practice and score preparation
 
 | Feature | Status and remaining work |
 |---|---|
@@ -24,8 +30,7 @@ This comparison uses the [Partitura 0.9.12 README](https://github.com/Jovlang/Pa
 | [Pitch adjustment](https://forscore.co/documentation/audio/) | **Partial.** Users can already change playback speed. Let singers transpose the audio track without changing the tempo. |
 | [Metronome](https://forscore.co/features-of-the-year-2017/) | **Missing.** Save tempo and time signature per piece or movement and start the click from the reader. |
 | [Musical stamps and selection tools](https://forscore.co/features-of-the-year-2017/) | **Partial.** Supplement freehand drawing and text with reusable musical symbols. Let users select, move, and copy several strokes together. |
-| [Cropping and deskewing](https://forscore.co/features-of-the-year-2017/) | **Partial.** The importer displays some page adjustments. Let users trim margins and straighten scans directly in Partitura, and preserve those changes on export. |
-| [Page rearrangement](https://forscore.co/) | **Missing.** Move, omit, or repeat pages in a performance copy without changing the original. This lets singers follow predetermined cuts simply by turning forward. |
+| [Page rearrangement](https://forscore.co/) | **Missing.** Move or repeat pages in a performance copy without changing the original. This lets singers follow predetermined cuts simply by turning forward. |
 
 ## Lower priorities
 

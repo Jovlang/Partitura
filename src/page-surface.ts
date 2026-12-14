@@ -241,14 +241,26 @@ export class PageSurface {
   drawAnnotations(draw: (context: CanvasRenderingContext2D, width: number, height: number) => void): void {
     if (this.destroyed) return;
     this.annotationContext.clearRect(0, 0, this.cssWidth, this.cssHeight);
-    draw(this.annotationContext, this.cssWidth, this.cssHeight);
+    const t = this.geometry.cssViewport.adjustment;
+    if (!t) return draw(this.annotationContext, this.cssWidth, this.cssHeight);
+    this.annotationContext.save();
+    try {
+      this.annotationContext.transform(...t.matrix);
+      draw(this.annotationContext, t.sourceWidth, t.sourceHeight);
+    } finally {
+      this.annotationContext.restore();
+    }
   }
 
   pointFromEvent(event: PointerEvent): StrokePoint {
     const bounds = this.overlay.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width;
+    const y = (event.clientY - bounds.top) / bounds.height;
+    const t = this.geometry.cssViewport.adjustment;
+    const point = t ? t.inverse(x * t.width, y * t.height) : {x, y};
     return {
-      x: clamp((event.clientX - bounds.left) / bounds.width),
-      y: clamp((event.clientY - bounds.top) / bounds.height),
+      x: clamp(point.x),
+      y: clamp(point.y),
       pressure: event.pressure > 0 ? event.pressure : 0.5
     };
   }

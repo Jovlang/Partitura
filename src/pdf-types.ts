@@ -1,4 +1,6 @@
 export interface PdfViewport {
+  base?: PdfViewport;
+  adjustment?: ReturnType<typeof import("./page-edits").pageTransform>;
   width: number;
   height: number;
   convertToPdfPoint?(x: number, y: number): number[];
@@ -13,6 +15,7 @@ export interface PdfRenderTask {
 export interface PdfPage {
   getViewport(options: {scale: number}): PdfViewport;
   render(options: {
+    transform?: number[];
     canvasContext: CanvasRenderingContext2D;
     viewport: PdfViewport;
   }): PdfRenderTask;

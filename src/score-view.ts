@@ -1,3 +1,5 @@
+import {PageEditor} from "./page-editor";
+import {editedDocument, visiblePages} from "./page-edits";
 import {
   App,
   FileView,
@@ -89,6 +91,8 @@ export class PartituraView extends FileView {
   private annotationBlockReason = "";
   private surfaceManager: PageSurfaceManager | null = null;
   private navigationController: NavigationController | null = null;
+  private pageOrder: number[] = [];
+  private imported?: Awaited<ReturnType<typeof readExperimentalRasters>>;
   private readingFingerprint: string | null = null;
   private renderedViewMode: ViewMode | null = null;
   private navigationGesture: NavigationGesture | null = null;
@@ -190,7 +194,12 @@ export class PartituraView extends FileView {
   }
 
   goToPage(pageNumber: number): void {
-    this.navigationController?.goToPage(pageNumber);
+    const index = this.pageOrder.indexOf(pageNumber);
+    if (index < 0 && this.annotations.pageEdits?.[pageNumber]?.removed) {
+      new Notice("Page removed. Restore it in Edit pages.");
+      return;
+    }
+    this.navigationController?.goToPage(index < 0 ? pageNumber : index + 1);
   }
 
   setEphemeralState(state: unknown): void {
@@ -402,46 +411,11 @@ export class PartituraView extends FileView {
       const rasters = await readExperimentalRasters(this.app.vault, file, source.fingerprint, this.pdf.numPages)
         .catch(() => ({urls: new Map<number, string>(), settings: undefined, warning: "Could not read the 4SB raster descriptor."}));
       if (rasters.warning) new Notice(`Partitura: ${rasters.warning}`);
-      this.navigationController = new NavigationController(
-        this.pdf.numPages,
-        (change) => this.handleNavigationChange(change),
-        this.readingPositions.restore(source.fingerprint, {
-          ...createViewerState(), spreadOffset: this.annotations.settings.spreadOffset
-        })
-      );
-      this.updateViewModeButtons();
-      this.scoreContainer.empty();
-      this.surfaceManager = new PageSurfaceManager(this.scoreContainer, this.pdf, {
-        rasterUrl: (page) => rasters.urls.get(page),
-        importedPage: (page) => rasters.settings?.get(page),
-        onRasterError: (page) => new Notice(`Partitura: Could not display experimental 4SB overlay on page ${page}.`),
-        onPointerDown: (surface, event) => this.handlePointerDown(surface, event),
-        onPointerMove: (surface, event) => this.handlePointerMove(surface, event),
-        onPointerEnd: (surface, event) => this.handlePointerEnd(surface, event),
-        onSurfaceDestroy: (surface) => {
-          if (this.annotationGesture?.surface === surface) this.finishAnnotation();
-          if (this.navigationGesture?.surface === surface) this.navigationGesture = null;
-        },
-        drawAnnotations: (surface) => this.drawSurface(surface),
-        onCurrentPageChange: (pageNumber) => {
-          this.navigationController?.syncViewportPage(pageNumber);
-        },
-        onRenderError: (pageNumber, error) => {
-          new Notice(`Partitura could not render page ${pageNumber}: ${messageOf(error)}`);
-        }
-      }, source.size, this.getPageCacheOptions());
-      this.thumbnailStrip = new ThumbnailStrip(
-        this.thumbnailPane,
-        this.pdf,
-        (pageNumber) => this.navigationController?.goToPage(pageNumber),
-        (pageNumber, error) => {
-          console.warn(`Partitura thumbnail ${pageNumber} failed`, error);
-        }
-      );
-      const initialState = this.navigationController.getState();
-      this.thumbnailStrip.setCurrentPage(initialState.currentPage, this.thumbnailsOpen);
-      if (await this.surfaceManager.setLayout(initialState)) {
-        this.renderedViewMode = initialState.viewMode;
+      this.imported = rasters;
+      const restored = this.readingPositions.restore(source.fingerprint, {
+        ...createViewerState(), spreadOffset: this.annotations.settings.spreadOffset
+      });
+      if (await this.mountPages(restored)) {
         this.readingFingerprint = source.fingerprint;
         if (this.bookmarkButton) this.bookmarkButton.disabled = false;
         if (this.contentEl.contains(audioHost)) {
@@ -460,6 +434,90 @@ export class PartituraView extends FileView {
         text: `Could not open this PDF: ${messageOf(error)}`
       });
     }
+  }
+
+  // Navigation uses contiguous slots. Persistent state always uses original PDF numbers.
+  private originalPage(slot: number): number {
+    return this.pageOrder[slot - 1] ?? slot;
+  }
+
+  private async mountPages(state: ViewerState): Promise<boolean> {
+    if (!this.pdf || !this.scoreContainer || !this.thumbnailPane || !this.imported) return false;
+    const rasters = this.imported;
+    const edits = this.annotations.pageEdits ?? {};
+    const order = visiblePages(this.pdf.numPages, edits);
+    const reader = editedDocument(this.pdf, order, edits);
+    this.thumbnailStrip?.dispose();
+    this.surfaceManager?.dispose();
+    this.pageOrder = order;
+    const index = order.findIndex(n => n >= state.currentPage);
+    this.navigationController = new NavigationController(reader.numPages,
+      change => this.handleNavigationChange(change),
+      {...state, currentPage: index < 0 ? order.length : index + 1});
+    this.updateViewModeButtons();
+    this.scoreContainer.empty();
+    this.surfaceManager = new PageSurfaceManager(this.scoreContainer, reader, {
+      rasterUrl: (page) => rasters.urls.get(order[page - 1]!),
+      importedPage: (page) => rasters.settings?.get(order[page - 1]!),
+      onRasterError: (page) => new Notice(`Partitura: Could not display experimental 4SB overlay on page ${page}.`),
+      onPointerDown: (surface, event) => this.handlePointerDown(surface, event),
+      onPointerMove: (surface, event) => this.handlePointerMove(surface, event),
+      onPointerEnd: (surface, event) => this.handlePointerEnd(surface, event),
+      onSurfaceDestroy: (surface) => {
+        if (this.annotationGesture?.surface === surface) this.finishAnnotation();
+        if (this.navigationGesture?.surface === surface) this.navigationGesture = null;
+      },
+      drawAnnotations: (surface) => this.drawSurface(surface),
+      onCurrentPageChange: (pageNumber) => {
+        this.navigationController?.syncViewportPage(pageNumber);
+      },
+      onRenderError: (pageNumber, error) => {
+        new Notice(`Partitura could not render page ${pageNumber}: ${messageOf(error)}`);
+      }
+    }, this.annotations.source.size, this.getPageCacheOptions());
+    this.thumbnailStrip = new ThumbnailStrip(
+      this.thumbnailPane,
+      reader,
+      (pageNumber) => this.navigationController?.goToPage(pageNumber),
+      (pageNumber, error) => {
+        console.warn(`Partitura thumbnail ${pageNumber} failed`, error);
+      }, order, page => this.editPages(page)
+    );
+    const initialState = this.navigationController.getState();
+    this.thumbnailStrip.setCurrentPage(initialState.currentPage, this.thumbnailsOpen);
+    if (this.thumbnailsOpen) this.thumbnailStrip.activate();
+    const manager = this.surfaceManager;
+    if (!await manager.setLayout(initialState) || manager !== this.surfaceManager) return false;
+    this.renderedViewMode = initialState.viewMode;
+    return true;
+  }
+
+  private editPages(originalPage?: number): void {
+    const state = this.navigationController?.getState();
+    const pdf = this.pdf;
+    if (!pdf || !state || !this.readingFingerprint) return;
+    if (!this.annotationsWritable) {
+      new Notice(this.annotationBlockReason);
+      return;
+    }
+    if (this.imported?.urls.size || this.imported?.settings?.size) {
+      new Notice("Page editing is unavailable for experimental 4SB overlays.");
+      return;
+    }
+    this.finishAnnotation();
+    new PageEditor(this.app, pdf, this.annotations, originalPage ?? this.originalPage(state.currentPage), (edits, page) => {
+      if (this.pdf !== pdf || !this.annotationsWritable) return;
+      if (Object.keys(edits).length) this.annotations.pageEdits = edits;
+      else delete this.annotations.pageEdits;
+      this.scheduleSave();
+      void this.mountPages({...state, currentPage: page}).then(applied => {
+        if (applied && this.readingFingerprint && this.navigationController) {
+          const current = this.navigationController.getState();
+          this.readingPositions.remember(this.readingFingerprint,
+            {...current, currentPage: this.originalPage(current.currentPage)});
+        }
+      }).catch(error => new Notice("Could not refresh edited pages: " + messageOf(error)));
+    }).open();
   }
 
   private renderToolbar(): void {
@@ -526,6 +584,7 @@ export class PartituraView extends FileView {
     this.exportButton = this.addActionButton("download", "Export flattened PDF", "", () => {
       this.exportFlattenedPdf();
     });
+    this.addActionButton("crop", "Edit pages", "", () => this.editPages());
     this.bookmarkButton = this.addActionButton("bookmark", "Score bookmarks", "", () => this.openBookmarks());
     if (this.bookmarkButton) this.bookmarkButton.disabled = true;
     this.audioToggle = this.addActionButton("music", "Practice audio", "", () => {
@@ -548,7 +607,7 @@ export class PartituraView extends FileView {
     const document = this.annotations;
     const file = this.file;
     if (!navigation || !file || !this.pdf) return;
-    const page = navigation.getState().currentPage;
+    const page = this.originalPage(navigation.getState().currentPage);
     const pageCount = this.pdf.numPages;
     const isCurrent = () => this.file === file && this.annotations === document &&
       this.navigationController === navigation;
@@ -965,7 +1024,7 @@ export class PartituraView extends FileView {
   }
 
   private drawSurface(surface: PageSurface): void {
-    const annotations = this.annotations.pages[String(surface.pageNumber)]
+    const annotations = this.annotations.pages[String(this.originalPage(surface.pageNumber))]
       ?? {strokes: [], texts: []};
     surface.drawAnnotations((context, width, height) => {
       drawPageAnnotations(context, annotations, width, height);
@@ -973,7 +1032,7 @@ export class PartituraView extends FileView {
   }
 
   private page(pageNumber: number): PageAnnotations {
-    const key = String(pageNumber);
+    const key = String(this.originalPage(pageNumber));
     return (this.annotations.pages[key] ??= {strokes: [], texts: []});
   }
 
@@ -1006,6 +1065,8 @@ export class PartituraView extends FileView {
     const previous = this.undoStack.pop();
     if (!previous) return;
     this.redoStack.push(structuredClone(this.annotations));
+    previous.pageEdits = this.annotations.pageEdits;
+    previous.bookmarks = this.annotations.bookmarks;
     previous.settings = this.annotations.settings;
     this.annotations = previous;
     this.redrawAll();
@@ -1017,6 +1078,8 @@ export class PartituraView extends FileView {
     const next = this.redoStack.pop();
     if (!next) return;
     this.undoStack.push(structuredClone(this.annotations));
+    next.pageEdits = this.annotations.pageEdits;
+    next.bookmarks = this.annotations.bookmarks;
     next.settings = this.annotations.settings;
     this.annotations = next;
     this.redrawAll();
@@ -1030,6 +1093,7 @@ export class PartituraView extends FileView {
   }
 
   private handleKeyboardShortcut(event: KeyboardEvent): void {
+    if (this.contentEl.ownerDocument.querySelector(".partitura-editor")) return;
     if (this.handleHistoryShortcut(event)) return;
     if (this.app.workspace.getActiveViewOfType(PartituraView) !== this) return;
     if (isTextInput(event.target)) return;
@@ -1053,7 +1117,7 @@ export class PartituraView extends FileView {
       this.navigationController?.goToPage(1);
     } else if (event.key === "End") {
       event.preventDefault();
-      const pageCount = this.pdf?.numPages ?? 1;
+      const pageCount = this.pageOrder.length || 1;
       this.navigationController?.goToPage(pageCount);
     }
   }
@@ -1139,7 +1203,8 @@ export class PartituraView extends FileView {
   }
 
   private handleNavigationChange(change: NavigationChange): void {
-    if (this.readingFingerprint) this.readingPositions.remember(this.readingFingerprint, change.state);
+    if (this.readingFingerprint) this.readingPositions.remember(this.readingFingerprint,
+      {...change.state, currentPage: this.originalPage(change.state.currentPage)});
     this.updateViewModeButtons();
     this.thumbnailStrip?.setCurrentPage(change.state.currentPage, this.thumbnailsOpen);
     if (this.annotations.settings.spreadOffset !== change.state.spreadOffset) {
@@ -1219,6 +1284,8 @@ export class PartituraView extends FileView {
     if (!this.pdf) return;
     await this.pdf.destroy();
     this.pdf = null;
+    this.imported = undefined;
+    this.pageOrder = [];
     this.navigationController = null;
   }
 }

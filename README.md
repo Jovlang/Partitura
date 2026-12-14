@@ -4,7 +4,7 @@
 
 Partitura is an Obsidian plugin for reading and annotating PDF sheet music. It is inspired by forScore, with an emphasis on portable, vault-native data.
 
-The original PDF stays intact. Partitura stores annotations, page bookmarks, and spread pairing in a versioned `.partitura.json` sidecar beside the score, so you can sync or back up your work with the PDF.
+The original PDF stays intact. Partitura stores annotations, page edits, bookmarks, and spread pairing in a versioned `.partitura.json` sidecar beside the score, so you can sync or back up your work with the PDF.
 
 ![Partitura showing the score library, a two-page spread of Carmina Burana with highlighted bass staves, and the practice audio markers menu](Partitura.png)
 
@@ -55,6 +55,16 @@ Both notes link to the same PDF. Partitura exposes these relationships through O
 - Open **Thumbnails** to jump to any page and see the current page highlighted. Use **Score bookmarks** to name the current page, jump to a saved page, or remove a bookmark. Bookmarks travel with the score’s annotation sidecar. The last page and view mode are stored in Partitura’s plugin data.
 - Zoom from 50% to 300% with the toolbar, Ctrl/⌘ + Plus or Minus, or Ctrl + mouse wheel. Use Ctrl/⌘ + 0 to reset to 100%. On iPad, turn off **Draw with finger** to pinch zoom in any layout. Above 100%, drag with one finger to pan and use the toolbar arrows to turn pages in single-page or spread view.
 - Choose **Enter fullscreen** in the toolbar or run **Partitura: Toggle fullscreen performance mode**. Apple Pencil annotation and practice audio playback continue to work, and Partitura requests a screen wake lock where supported. Use **Exit fullscreen** or Escape to return to the regular view.
+
+## Edit pages
+
+Choose **Edit pages** (crop icon) in the toolbar or right-click a thumbnail. The editor shows the original page with your annotations.
+
+1. Straighten the scan with the angle slider (±15°), then drag the blue edges to trim the margins. **Reset crop & angle** restores the original framing.
+2. Use **Remove page** to skip a page. Move between pages with the arrows or page list to edit several before applying. To bring a page back, select its **(removed)** entry and choose **Restore page**. Keep at least one page.
+3. Choose **Apply** to save all changes or **Cancel** to discard them. Page edits are separate from ink undo/redo. Reopen the editor to reset or restore pages.
+
+Thumbnails, annotations, bookmarks, and links keep their original PDF page numbers. Restore a removed page to use its bookmarks again. **Export flattened PDF** applies the crop and rotation and omits removed pages. Cropping hides content; it is not secure redaction. Page editing is unavailable for scores with experimental 4SB overlays.
 
 ## Annotate and export
 
@@ -120,9 +130,9 @@ On desktops with ample RAM, enable **Settings → Partitura → High-memory desk
 
 ## Annotation format
 
-For a PDF named `Requiem.pdf`, Partitura creates `Requiem.partitura.json` when you save annotations, change spread pairing, or add a bookmark. Coordinates and widths are normalized to the PDF page so annotations remain aligned at different display sizes. Partitura filters and simplifies incoming stroke samples, stores them as compact tuples, and queues saves in revision order.
+For a PDF named `Requiem.pdf`, Partitura creates `Requiem.partitura.json` when you edit pages, save annotations, change spread pairing, or add a bookmark. Coordinates and widths are normalized to the PDF page so annotations remain aligned at different display sizes. Partitura filters and simplifies incoming stroke samples, stores them as compact tuples, and queues saves in revision order.
 
-Partitura migrates older formats on load. Format v5 identifies the source PDF using its size and a fingerprint derived from its first and last 64 KiB to detect accidental replacement. Format v6 adds the spread-pairing offset. Format v7 adds named page bookmarks. Scores without bookmarks are still written as v6. Update Partitura on all devices before editing scores with bookmarks.
+Partitura migrates older formats on load. Format v5 identifies the source PDF using its size and a fingerprint derived from its first and last 64 KiB to detect accidental replacement. Format v6 adds the spread-pairing offset. Format v7 adds named page bookmarks. Format v8 adds page edits. Scores without page edits still use v7 with bookmarks or v6 without them. Update Partitura on all devices before editing pages; older builds cannot read v8 sidecars.
 
 Partitura moves the annotation sidecar when you rename or move its PDF in Obsidian, provided the destination is free. If a PDF and its sidecar move together, a matching fingerprint lets Partitura update the stored path when reopened. A fingerprint mismatch blocks annotation edits to protect the existing sidecar.
 

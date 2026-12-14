@@ -1,4 +1,6 @@
-import {PDFDocument} from "pdf-lib";
+import {visiblePages, type PageEdit} from "./page-edits";
+import {PDFDocument, PDFPage, pushGraphicsState, popGraphicsState,
+  concatTransformationMatrix, rectangle, clip, endPath} from "pdf-lib";
 import {drawPageAnnotations} from "./annotation-renderer";
 import type {AnnotationDocument, PageAnnotations} from "./model";
 
@@ -47,6 +49,19 @@ export async function createFlattenedPdf(
     if (overlayCanvas !== displayCanvas) {
       overlayCanvas.width = 0;
       overlayCanvas.height = 0;
+    }
+  }
+  if (annotations.pageEdits) {
+    const keep = visiblePages(pages.length, annotations.pageEdits);
+    for (const number of keep) {
+      const edit = annotations.pageEdits[number];
+      if (edit) editExportPage(pages[number - 1]!, edit);
+    }
+    if (keep.length !== pages.length) {
+      const output = await PDFDocument.create();
+      const selected = await output.copyPages(document, keep.map(n => n - 1));
+      for (const page of selected) output.addPage(page);
+      return output.save();
     }
   }
   return document.save();
@@ -108,4 +123,32 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
       else reject(new Error("Could not encode annotation overlay"));
     }, "image/png");
   });
+}
+
+// Rotate the original vector content and flattened ink together. PDF coordinates
+// run upwards; /Rotate also changes which edges correspond to the visible margins.
+function editExportPage(page: PDFPage, edit: PageEdit): void {
+  const {x, y, width, height} = page.getCropBox();
+  const rotation = normalizeRotation(page.getRotation().angle);
+  const {left, top, right, bottom} = edit;
+  const [l, b, r, t] = rotation === 90 ? [top, left, bottom, right] as const
+    : rotation === 180 ? [right, top, left, bottom] as const
+    : rotation === 270 ? [bottom, right, top, left] as const
+    : [left, bottom, right, top] as const;
+  if (edit.degrees) {
+    const a = -edit.degrees * Math.PI / 180;
+    const c = Math.cos(a), s = Math.sin(a);
+    const cx = x + width / 2, cy = y + height / 2;
+    const ctx = page.doc.context;
+    page.node.normalize();
+    const start = ctx.contentStream([
+      pushGraphicsState(),
+      concatTransformationMatrix(c, s, -s, c, cx * (1 - c) + cy * s, cy * (1 - c) - cx * s),
+      rectangle(x, y, width, height), clip(), endPath()
+    ]);
+    page.node.wrapContentStreams(ctx.register(start), ctx.register(ctx.contentStream([popGraphicsState()])));
+  }
+  const box = [x + l * width, y + b * height, width * (1 - (l + r)), height * (1 - (b + t))] as const;
+  page.setMediaBox(...box);
+  page.setCropBox(...box);
 }

@@ -96,7 +96,7 @@ test("strokes without opacity receive a tool-appropriate default", () => {
   };
   const parsed = parseAnnotationDocument(JSON.stringify(legacy), source("Score.pdf"));
   assert.equal(parsed.pages["1"]?.strokes[0]?.opacity, 0.2);
-  assert.equal(parsed.version, 7);
+  assert.equal(parsed.version, 8);
 });
 
 test("version 1 highlighters migrate away from the dark segmented opacity", () => {
@@ -124,7 +124,7 @@ test("version 1 highlighters migrate away from the dark segmented opacity", () =
   };
   const parsed = parseAnnotationDocument(JSON.stringify(legacy), source("Score.pdf"));
   assert.equal(parsed.pages["1"]?.strokes[0]?.opacity, 0.2);
-  assert.equal(parsed.version, 7);
+  assert.equal(parsed.version, 8);
 });
 
 test("a sidecar cannot silently attach to different PDF content", () => {
@@ -178,7 +178,7 @@ test("version 5 sidecars migrate to document spread settings", () => {
     pages: {}
   };
   const parsed = parseAnnotationDocument(JSON.stringify(legacy), source("Score.pdf"));
-  assert.equal(parsed.version, 7);
+  assert.equal(parsed.version, 8);
   assert.deepEqual(parsed.settings, {spreadOffset: 0});
 });
 

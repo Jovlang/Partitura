@@ -1,7 +1,8 @@
+import {parsePageEdits, type PageEdits} from "./page-edits";
 import {simplifyStrokePoints} from "./simplify";
 
 const VERSION_WITHOUT_BOOKMARKS = 6 as const;
-export const SIDECAR_VERSION = 7 as const;
+export const SIDECAR_VERSION = 8 as const;
 
 export type AnnotationTool = "pen" | "highlighter";
 
@@ -54,6 +55,7 @@ export interface ScoreBookmark {
 }
 
 export interface AnnotationDocument {
+  pageEdits?: PageEdits;
   bookmarks: ScoreBookmark[];
   version: typeof SIDECAR_VERSION;
   source: SourceIdentity;
@@ -103,6 +105,7 @@ export function parseAnnotationDocument(
       value.version !== 4 &&
       value.version !== 5 &&
       value.version !== VERSION_WITHOUT_BOOKMARKS &&
+      value.version !== 7 &&
       value.version !== SIDECAR_VERSION)
   ) {
     throw new Error("Unsupported Partitura annotation format");
@@ -135,6 +138,7 @@ export function parseAnnotationDocument(
     settings,
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : new Date(0).toISOString(),
     pages,
+    ...(sourceVersion === SIDECAR_VERSION && value.pageEdits !== undefined ? {pageEdits: parsePageEdits(value.pageEdits)} : {}),
     bookmarks: parseBookmarks(value.bookmarks)
   };
 }
@@ -183,8 +187,9 @@ export function serializeAnnotationDocument(
     ])
   );
   return JSON.stringify({
-    // Older clients can still edit scores that do not have bookmarks.
-    version: document.bookmarks.length ? SIDECAR_VERSION : VERSION_WITHOUT_BOOKMARKS,
+    // Write the oldest lossless format for older clients.
+    version: document.pageEdits ? SIDECAR_VERSION : document.bookmarks.length ? 7 : VERSION_WITHOUT_BOOKMARKS,
+    pageEdits: document.pageEdits,
     ...(document.bookmarks.length ? {bookmarks: document.bookmarks} : {}),
     source: document.source,
     settings: document.settings,

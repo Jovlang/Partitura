@@ -710,3 +710,31 @@
 .partitura-library-empty {
   padding: var(--size-4-2);
 }
+
+.partitura-editor > div:not(.partitura-edit-stage) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.partitura-edit-stage {
+  position: relative;
+  overflow: hidden;
+  margin: auto;
+  background: white;
+}
+.partitura-edit-stage canvas { display: block; width: 100%; height: auto; }
+.partitura-edit-frame {
+  position: absolute;
+  box-shadow: 0 0 0 200vmax #10192899, inset 0 0 0 2px #1685ff;
+  background: repeating-linear-gradient(transparent 0 9.8%, #1685ff33 9.8% 10%);
+}
+.partitura-edit-frame > div { position: absolute; touch-action: none; }
+.partitura-edit-frame :is(.edge-left, .edge-right) { top: 5%; height: 90%; width: 32px; cursor: ew-resize; }
+.partitura-edit-frame :is(.edge-top, .edge-bottom) { left: 5%; width: 90%; height: 32px; cursor: ns-resize; }
+.partitura-edit-frame .edge-left { left: -10px; }
+.partitura-edit-frame .edge-right { right: -10px; }
+.partitura-edit-frame .edge-top { top: -10px; }
+.partitura-edit-frame .edge-bottom { bottom: -10px; }

@@ -21,7 +21,9 @@ export class ThumbnailStrip {
     private readonly container: HTMLElement,
     private readonly pdf: PdfDocument,
     private readonly onSelect: (pageNumber: number) => void,
-    private readonly onError?: (pageNumber: number, error: unknown) => void
+    private readonly onError?: (pageNumber: number, error: unknown) => void,
+    private readonly pageOrder?: number[],
+    private readonly onEdit?: (originalPage: number) => void
   ) {
     this.initialize();
   }
@@ -80,16 +82,25 @@ export class ThumbnailStrip {
     }
 
     for (let pageNumber = 1; pageNumber <= this.pdf.numPages; pageNumber += 1) {
+      const label = this.pageOrder?.[pageNumber - 1] ?? pageNumber;
       const button = this.container.createEl("button", {
         cls: "partitura-thumbnail",
-        attr: {type: "button", "aria-label": `Go to page ${pageNumber}`}
+        attr: {type: "button", "aria-label": `Go to page ${label}`}
       });
       button.dataset.page = String(pageNumber);
       const canvas = button.createEl("canvas", {cls: "partitura-thumbnail-canvas"});
       canvas.width = 1;
       canvas.height = 1;
-      button.createSpan({cls: "partitura-thumbnail-label", text: String(pageNumber)});
+      button.createSpan({cls: "partitura-thumbnail-label", text: String(label)});
       button.addEventListener("click", () => this.onSelect(pageNumber));
+      if (this.onEdit) {
+        button.title = "Right-click to edit page " + label;
+        button.addEventListener("contextmenu", event => {
+          event.preventDefault();
+          event.stopPropagation();
+          this.onEdit?.(label);
+        });
+      }
       this.buttons.set(pageNumber, button);
       this.canvases.set(pageNumber, canvas);
       this.observer?.observe(button);
