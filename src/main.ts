@@ -7,6 +7,7 @@ import {
   PluginSettingTab,
   Setting,
   TFile,
+  View,
   WorkspaceLeaf
 } from "obsidian";
 import type {SettingDefinitionRender} from "obsidian";
@@ -388,7 +389,7 @@ export default class PartituraPlugin extends Plugin {
         return !(view instanceof FileView && view.canAcceptExtension(file.extension))
           || view.getViewType() === "pdf" || view.getViewType() === VIEW_TYPE_PARTITURA;
       },
-      (leaf) => this.app.workspace.activeLeaf === leaf
+      (leaf) => this.app.workspace.getActiveViewOfType(View)?.leaf === leaf
     );
   }
 

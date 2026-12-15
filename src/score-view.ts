@@ -824,6 +824,7 @@ export class PartituraView extends FileView {
       setIcon(dot, "check");
     }
     const widths = row("Stroke width");
+    widths.addClass("partitura-ink-widths");
     for (const {width, label} of presets.widths) {
       const button = option(widths, label, nearlyEqual(width, style.width), {width});
       const line = button.createSpan({cls: "partitura-ink-line", attr: {"aria-hidden": "true"}});

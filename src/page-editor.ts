@@ -1,7 +1,7 @@
 import {App, Modal, Notice} from "obsidian";
 import {drawPageAnnotations} from "./annotation-renderer";
 import type {AnnotationDocument} from "./model";
-import {original, pageTransform, turnPages, visiblePages, type PageEdit, type PageEdits} from "./page-edits";
+import {original, pageTransform, turnPages, visiblePages, type PageEdits} from "./page-edits";
 import type {PdfDocument, PdfRenderTask} from "./pdf-types";
 
 export class PageEditor extends Modal {
@@ -158,7 +158,7 @@ export class PageEditor extends Modal {
     if (generation !== this.generation) return;
     const base = page.getViewport({scale: 1});
     const viewport = page.getViewport({scale: 1600 / Math.max(base.width, base.height)});
-    const buffer = canvas.ownerDocument.createDocumentFragment().createEl("canvas");
+    const buffer = canvas.ownerDocument.adoptNode(createFragment()).createEl("canvas");
     buffer.width = Math.ceil(viewport.width);
     buffer.height = Math.ceil(viewport.height);
     const canvasContext = buffer.getContext("2d")!;

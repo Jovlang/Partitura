@@ -260,7 +260,7 @@
   border-radius: 8px;
 }
 
-.partitura-ink-options button[aria-pressed="true"]:has(.partitura-ink-line) {
+.partitura-ink-widths button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
   color: var(--text-accent);
 }
