@@ -72,8 +72,7 @@ export class ScoreLibraryView extends ItemView {
       const row = fragment.createEl("button", {
         type: "button",
         cls: "tree-item-self is-clickable partitura-library-row",
-        attr: {"aria-label": file.path},
-        title: file.path
+        attr: {"aria-label": file.path}
       });
       setIcon(row.createSpan({cls: "partitura-library-icon", attr: {"aria-hidden": "true"}}), "file-music");
       const text = row.createSpan({cls: "partitura-library-label"});

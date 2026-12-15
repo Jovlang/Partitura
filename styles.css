@@ -86,7 +86,8 @@
   box-shadow: none;
 }
 
-.partitura-toolbar button.is-active {
+.partitura-toolbar button.is-active,
+.partitura-audio-controls button.partitura-audio-speed.is-active:not(:disabled) {
   background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
   color: color-mix(in srgb, var(--text-accent) 74%, var(--text-normal));
   opacity: 1;
@@ -98,6 +99,7 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
 }
 
+.partitura-pitch-picker,
 .partitura-ink-picker {
   position: fixed;
   inset: auto;
@@ -113,6 +115,83 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-l);
+}
+
+.partitura-pitch-picker {
+  width: min(320px, 100vw - 16px);
+  padding: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.partitura-pitch-picker:popover-open {
+  display: block;
+}
+
+.partitura-pitch-stepper,
+.partitura-pitch-scale,
+.partitura-pitch-shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.partitura-pitch-stepper {
+  margin-block: 16px;
+  text-align: center;
+}
+
+.partitura-pitch-value {
+  color: var(--text-normal);
+  font-size: 36px;
+  line-height: 1.25;
+  font-weight: var(--font-semibold);
+}
+
+.partitura-pitch-picker button {
+  background: transparent;
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: 24px;
+  box-shadow: none;
+  padding-inline: 8px;
+  min-height: 36px;
+  font-size: inherit;
+}
+
+.partitura-pitch-stepper button {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+
+.partitura-pitch-picker button:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.partitura-pitch-picker button:disabled {
+  opacity: 0.35;
+}
+
+.partitura-pitch-picker input[type="range"] {
+  width: 100%;
+  margin: 12px 0;
+}
+
+.partitura-pitch-scale {
+  direction: ltr;
+  font-size: var(--font-ui-smaller);
+}
+
+.partitura-pitch-shortcuts {
+  border-top: 1px solid var(--background-modifier-border);
+  margin-top: 18px;
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+
+.partitura-pitch-shortcuts button {
+  flex: 1 0 auto;
 }
 
 .partitura-ink-group + .partitura-ink-group {

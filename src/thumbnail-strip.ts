@@ -94,7 +94,7 @@ export class ThumbnailStrip {
       button.createSpan({cls: "partitura-thumbnail-label", text: String(label)});
       button.addEventListener("click", () => this.onSelect(pageNumber));
       if (this.onEdit) {
-        button.title = "Right-click to edit page " + label;
+        button.setAttribute("aria-label", `Go to page ${label} · Right-click to edit`);
         button.addEventListener("contextmenu", event => {
           event.preventDefault();
           event.stopPropagation();

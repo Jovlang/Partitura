@@ -1,3 +1,4 @@
+import {bindMenuButton, showButtonMenu} from "./menu-button";
 import {PageEditor} from "./page-editor";
 import {editedDocument, visiblePages} from "./page-edits";
 import {
@@ -379,7 +380,7 @@ export class PartituraView extends FileView {
     this.renderToolbar();
     this.exitPerformanceButton = this.contentEl.createEl("button", {
       cls: "partitura-performance-exit",
-      attr: {type: "button", "aria-label": "Exit fullscreen", title: "Exit fullscreen"}
+      attr: {type: "button", "aria-label": "Exit fullscreen"}
     });
     this.exitPerformanceButton.hidden = true;
     setIcon(this.exitPerformanceButton, "minimize");
@@ -574,10 +575,12 @@ export class PartituraView extends FileView {
     });
     setIcon(this.inkStyleButton, "palette");
     const inkStyleButton = this.inkStyleButton;
-    inkStyleButton.addEventListener("click", () => {
+    bindMenuButton(inkStyleButton, () => {
       if (this.tool !== "pen" && this.tool !== "highlighter") return;
       this.showInkPicker(this.tool, inkStyleButton);
-    });
+    }, () => typeof inkStyleButton.showPopover === "function"
+      ? this.contentEl.querySelector<HTMLElement>(".partitura-ink-picker:popover-open")
+      : null);
     this.addToolButton("type", "Text", "text");
     this.eraserButton = this.addToolButton("eraser", "Eraser", "eraser");
     this.updateEraserButton();
@@ -587,7 +590,7 @@ export class PartituraView extends FileView {
     });
     this.fingerDrawingButton = this.toolbar.createEl("button", {
       cls: "clickable-icon partitura-finger-drawing",
-      attr: {"aria-label": "Draw with finger", title: "Draw with finger"}
+      attr: {"aria-label": "Draw with finger"}
     });
     setIcon(this.fingerDrawingButton, "hand");
     this.fingerDrawingButton.addEventListener("click", () => this.toggleFingerDrawing());
@@ -650,15 +653,10 @@ export class PartituraView extends FileView {
       this.fingerPan?.reset();
       this.pinchZoom?.reset();
     }
-    const state = enabled ? "on" : "off";
     this.fingerDrawingButton?.setAttribute(
       "aria-label",
-      `Draw with finger: ${state}. Tap to turn ${enabled ? "off" : "on"}.`
-    );
-    this.fingerDrawingButton?.setAttribute(
-      "title",
       enabled
-        ? "Finger drawing: on · Finger scrolling, pinch zoom, and page turns are disabled"
+        ? "Finger drawing: on · Tap to restore scrolling, pinch zoom and page turns"
         : "Finger drawing: off · Tap to draw with a finger"
     );
   }
@@ -694,8 +692,7 @@ export class PartituraView extends FileView {
   private updateZoomButton(): void {
     const percent = Math.round((this.surfaceManager?.getZoom() ?? 1) * 100);
     this.zoomResetButton?.setText(percent + "%");
-    this.zoomResetButton?.setAttribute("aria-label", `Fit page. Current zoom: ${percent}%`);
-    this.zoomResetButton?.setAttribute("title", `Zoom: ${percent}% · Fit page (Ctrl/⌘ 0)`);
+    this.zoomResetButton?.setAttribute("aria-label", `Zoom: ${percent}% · Fit page (Ctrl/⌘ 0)`);
   }
 
   private async exportFlattenedPdfNow(): Promise<void> {
@@ -721,7 +718,7 @@ export class PartituraView extends FileView {
   ): HTMLButtonElement | null {
     const button = group.createEl("button", {
       cls: "clickable-icon partitura-view-mode",
-      attr: {"aria-label": label, "data-view-mode": mode, title: label}
+      attr: {"aria-label": label, "data-view-mode": mode}
     });
     if (!button) return null;
     setIcon(button, icon);
@@ -761,10 +758,6 @@ export class PartituraView extends FileView {
         "aria-label",
         `Two-page spread · ${pairing}. Right-click to change pairing.`
       );
-      this.spreadModeButton.setAttribute(
-        "title",
-        `Spread pairing: ${pairing} · Right-click to change`
-      );
     }
   }
 
@@ -775,7 +768,7 @@ export class PartituraView extends FileView {
   ): HTMLButtonElement | null {
     const button = this.toolbar?.createEl("button", {
       cls: "clickable-icon partitura-tool",
-      attr: {"aria-label": label, "data-tool": tool, title: label}
+      attr: {"aria-label": label, "data-tool": tool}
     });
     if (!button) return null;
     setIcon(button, icon);
@@ -797,7 +790,7 @@ export class PartituraView extends FileView {
     const rect = anchor.getBoundingClientRect();
     const doc = anchor.ownerDocument;
     if (typeof anchor.showPopover !== "function") {
-      this.createInkStyleMenu(tool).showAtPosition({x: rect.left, y: rect.bottom}, doc);
+      showButtonMenu(anchor, this.createInkStyleMenu(tool));
       return;
     }
     const previous = this.contentEl.querySelector<HTMLElement>(".partitura-ink-picker");
@@ -815,7 +808,7 @@ export class PartituraView extends FileView {
     };
     const option = (group: HTMLElement, label: string, selected: boolean, change: Partial<InkStyle>) => {
       const button = group.createEl("button", {
-        attr: {type: "button", title: label, "aria-label": label, "aria-pressed": String(selected)}
+        attr: {type: "button", "aria-label": label, "aria-pressed": String(selected)}
       });
       button.onclick = () => {
         group.querySelectorAll("button").forEach(el => el.setAttribute("aria-pressed", String(el === button)));
@@ -877,8 +870,7 @@ export class PartituraView extends FileView {
       const colorLabel = presets.colors.find((preset) => preset.color === color)?.label;
       const label = `${presets.label} · ${colorLabel ?? color} · ${inkWidthLabel(tool, width)}`;
       button.style.setProperty("--partitura-ink-color", color);
-      button.setAttribute("aria-label", label);
-      button.title = `${label} · Right-click for color and width`;
+      button.setAttribute("aria-label", `${label} · Right-click for color and width`);
     }
     if (this.inkStyleButton) {
       const inkTool = this.tool === "pen" || this.tool === "highlighter" ? this.tool : null;
@@ -887,7 +879,6 @@ export class PartituraView extends FileView {
         : "Select Pen or Marker to change color and width";
       this.inkStyleButton.disabled = inkTool === null;
       this.inkStyleButton.setAttribute("aria-label", label);
-      this.inkStyleButton.title = label;
     }
   }
 
@@ -919,7 +910,6 @@ export class PartituraView extends FileView {
       "aria-label",
       `Eraser · ${label}. Right-click to change mode.`
     );
-    this.eraserButton.setAttribute("title", `Eraser mode: ${label} · Right-click to change`);
   }
 
   private addActionButton(
@@ -931,7 +921,7 @@ export class PartituraView extends FileView {
     const description = shortcut ? `${label} (${shortcut})` : label;
     const button = this.toolbar?.createEl("button", {
       cls: "clickable-icon partitura-history-action",
-      attr: {"aria-label": description, title: description}
+      attr: {"aria-label": description}
     });
     if (!button) return null;
     setIcon(button, icon);
