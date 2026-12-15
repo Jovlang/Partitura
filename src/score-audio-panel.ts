@@ -355,7 +355,7 @@ export class ScoreAudioPanel {
     menu.addItem(item => item.setTitle("Set A at current position").onClick(run(() => {
       const error = this.loop.setA(this.clock.currentTime, this.clock.duration);
       return error ? audioLoopErrors[error] : null;
-    })));
+    }, true)));
     menu.addItem(item => item.setTitle("Set B at current position").onClick(run(() => {
       const error = this.loop.setB(this.clock.currentTime, this.clock.duration);
       return error ? audioLoopErrors[error] : null;

@@ -46,18 +46,23 @@ export class AudioLoopSession {
   setA(position: number, duration: number): LoopError | null {
     if (this.path === null || !hasDuration(duration)) return "unavailable";
     if (!validPosition(position, duration)) return "invalid-position";
-    this.write({kind: "start", a: position});
-    return null;
+    const state = this.state;
+    const b = state.kind === "range" ? state.b : duration;
+    return this.setRange(position, b, duration);
   }
 
   setB(position: number, duration: number): LoopError | null {
     if (this.path === null || !hasDuration(duration)) return "unavailable";
     const state = this.state;
     const a = state.kind === "empty" ? 0 : state.a;
-    if (!validPosition(position, duration) || !validPosition(a, duration)) return "invalid-position";
-    if (position <= a) return "end-before-start";
-    if (position < a + minAudioLoopSeconds) return "too-short";
-    this.write({kind: "range", a, b: position, enabled: true});
+    return this.setRange(a, position, duration);
+  }
+
+  private setRange(a: number, b: number, duration: number): LoopError | null {
+    if (!validPosition(b, duration) || !validPosition(a, duration)) return "invalid-position";
+    if (b <= a) return "end-before-start";
+    if (b < a + minAudioLoopSeconds) return "too-short";
+    this.write({kind: "range", a, b, enabled: true});
     return null;
   }
 

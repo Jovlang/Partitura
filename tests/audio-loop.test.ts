@@ -36,6 +36,18 @@ test("setting B first defaults A to zero and activates a valid loop", () => {
   assert.equal(loop.startOutsideRange(0.5), 0);
 });
 
+test("A defaults B to track end and preserves an existing B", () => {
+  const loop = session();
+  assert.equal(loop.setA(9.9, 10), "too-short");
+  assert.deepEqual(loop.state, {kind: "empty"});
+  loop.setA(2, 10);
+  assert.deepEqual(loop.state, {kind: "range", a: 2, b: 10, enabled: true});
+  loop.setB(6, 10);
+  assert.equal(loop.setA(4, 10), null);
+  assert.equal(loop.setA(6, 10), "end-before-start");
+  assert.deepEqual(loop.state, {kind: "range", a: 4, b: 6, enabled: true});
+});
+
 test("invalid B preserves A; accepts the minimum length and B at end of file", () => {
   const loop = session();
   assert.equal(loop.setA(9.5, 10), null);
@@ -45,12 +57,12 @@ test("invalid B preserves A; accepts the minimum length and B at end of file", (
   assert.equal(loop.setB(9, 10), "end-before-start");
   assert.equal(loop.setB(9.5, 10), "end-before-start");
   assert.equal(loop.setB(9.999, 10), "too-short");
-  assert.deepEqual(loop.state, {kind: "start", a: 9.5});
+  assert.deepEqual(loop.state, {kind: "range", a: 9.5, b: 10, enabled: true});
   assert.equal(loop.setB(10, 10), null);
   assert.deepEqual(loop.state, {kind: "range", a: 9.5, b: 10, enabled: true});
   assert.equal(loop.setA(0, 10), null);
-  assert.deepEqual(loop.state, {kind: "start", a: 0});
-  assert.equal(loop.enable(10), false);
+  assert.deepEqual(loop.state, {kind: "range", a: 0, b: 10, enabled: true});
+  assert.equal(loop.enable(10), true);
   loop.clear();
   assert.deepEqual(loop.state, {kind: "empty"});
 });
@@ -92,7 +104,7 @@ test("retains points for a track, but disarms on track changes and forgets unlin
   loop.select(bass);
   assert.deepEqual(loop.state, {kind: "empty"});
   loop.select(piano);
-  assert.deepEqual(loop.state, {kind: "start", a: 3});
+  assert.deepEqual(loop.state, {kind: "range", a: 3, b: 10, enabled: false});
   loop.dispose();
   loop.select(piano);
   assert.deepEqual(loop.state, {kind: "empty"});
