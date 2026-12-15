@@ -570,17 +570,13 @@ export class PartituraView extends FileView {
     this.addToolButton("highlighter", "Marker", "highlighter");
     this.inkStyleButton = this.toolbar.createEl("button", {
       cls: "clickable-icon partitura-ink-style",
-      attr: {type: "button", "aria-haspopup": "menu"}
+      attr: {type: "button", "aria-haspopup": "dialog"}
     });
     setIcon(this.inkStyleButton, "palette");
     const inkStyleButton = this.inkStyleButton;
     inkStyleButton.addEventListener("click", () => {
       if (this.tool !== "pen" && this.tool !== "highlighter") return;
-      const rect = inkStyleButton.getBoundingClientRect();
-      this.createInkStyleMenu(this.tool).showAtPosition(
-        {x: rect.left, y: rect.bottom},
-        inkStyleButton.ownerDocument
-      );
+      this.showInkPicker(this.tool, inkStyleButton);
     });
     this.addToolButton("type", "Text", "text");
     this.eraserButton = this.addToolButton("eraser", "Eraser", "eraser");
@@ -607,7 +603,7 @@ export class PartituraView extends FileView {
     this.exportButton = this.addActionButton("download", "Export flattened PDF", "", () => {
       this.exportFlattenedPdf();
     });
-    this.addActionButton("file-pen", "Edit pages: crop, rotate or remove", "", () => this.editPages());
+    this.addActionButton("crop", "Edit pages", "", () => this.editPages());
     this.bookmarkButton = this.addActionButton("bookmark", "Score bookmarks", "", () => this.openBookmarks());
     if (this.bookmarkButton) this.bookmarkButton.disabled = true;
     this.audioToggle = this.addActionButton("music", "Practice audio", "", () => {
@@ -697,9 +693,9 @@ export class PartituraView extends FileView {
 
   private updateZoomButton(): void {
     const percent = Math.round((this.surfaceManager?.getZoom() ?? 1) * 100);
-    this.zoomResetButton?.setText(percent === 100 ? "Fit" : percent + "%");
-    this.zoomResetButton?.setAttribute("aria-label", `Reset zoom. Current zoom: ${percent}%`);
-    this.zoomResetButton?.setAttribute("title", `Zoom: ${percent}% · Reset (Ctrl/⌘ 0)`);
+    this.zoomResetButton?.setText(percent + "%");
+    this.zoomResetButton?.setAttribute("aria-label", `Fit page. Current zoom: ${percent}%`);
+    this.zoomResetButton?.setAttribute("title", `Zoom: ${percent}% · Fit page (Ctrl/⌘ 0)`);
   }
 
   private async exportFlattenedPdfNow(): Promise<void> {
@@ -787,7 +783,7 @@ export class PartituraView extends FileView {
       button.createSpan({cls: "partitura-ink-swatch", attr: {"aria-hidden": "true"}});
       button.addEventListener("contextmenu", (event) => {
         event.preventDefault();
-        this.createInkStyleMenu(tool).showAtMouseEvent(event);
+        this.showInkPicker(tool, button);
       });
     }
     button.addEventListener("click", () => {
@@ -795,6 +791,61 @@ export class PartituraView extends FileView {
       this.updateToolButtons();
     });
     return button;
+  }
+
+  private showInkPicker(tool: AnnotationTool, anchor: HTMLButtonElement): void {
+    const rect = anchor.getBoundingClientRect();
+    const doc = anchor.ownerDocument;
+    if (typeof anchor.showPopover !== "function") {
+      this.createInkStyleMenu(tool).showAtPosition({x: rect.left, y: rect.bottom}, doc);
+      return;
+    }
+    const previous = this.contentEl.querySelector<HTMLElement>(".partitura-ink-picker");
+    previous?.remove();
+    const presets = INK_PRESETS[tool];
+    const style = this.getInkStyle(tool);
+    const picker = this.contentEl.createDiv({
+      cls: "partitura-ink-picker",
+      attr: {popover: "auto", role: "dialog", "aria-label": presets.label + " style"}
+    });
+    const row = (label: string) => {
+      const group = picker.createDiv({cls: "partitura-ink-group", attr: {role: "group", "aria-label": label}});
+      group.createDiv({text: label});
+      return group.createDiv({cls: "partitura-ink-options"});
+    };
+    const option = (group: HTMLElement, label: string, selected: boolean, change: Partial<InkStyle>) => {
+      const button = group.createEl("button", {
+        attr: {type: "button", title: label, "aria-label": label, "aria-pressed": String(selected)}
+      });
+      button.onclick = () => {
+        group.querySelectorAll("button").forEach(el => el.setAttribute("aria-pressed", String(el === button)));
+        void this.setInkStyle(tool, change);
+      };
+      return button;
+    };
+    const colors = row(presets.label + " color");
+    for (const {color, label} of presets.colors) {
+      const button = option(colors, label, color === style.color, {color});
+      const dot = button.createSpan({cls: "partitura-ink-dot", attr: {"aria-hidden": "true"}});
+      dot.style.setProperty("--partitura-ink-color", color);
+      setIcon(dot, "check");
+    }
+    const widths = row("Stroke width");
+    for (const {width, label} of presets.widths) {
+      const button = option(widths, label, nearlyEqual(width, style.width), {width});
+      const line = button.createSpan({cls: "partitura-ink-line", attr: {"aria-hidden": "true"}});
+      line.style.setProperty("--partitura-sample-height", Math.max(1.5, width * (tool === "pen" ? 600 : 300)) + "px");
+    }
+    picker.addEventListener("toggle", () => {
+      if (!picker.matches(":popover-open")) picker.remove();
+    });
+    picker.onkeydown = event => event.stopPropagation();
+    picker.showPopover();
+    const left = rect.left + (rect.width - picker.offsetWidth) / 2;
+    const top = rect.bottom + 6;
+    picker.style.left = Math.max(8, Math.min(left, doc.documentElement.clientWidth - picker.offsetWidth - 8)) + "px";
+    picker.style.top = Math.max(8, Math.min(top, doc.documentElement.clientHeight - picker.offsetHeight - 8)) + "px";
+    colors.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({preventScroll: true});
   }
 
   private createInkStyleMenu(tool: AnnotationTool): Menu {

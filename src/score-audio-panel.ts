@@ -124,7 +124,6 @@ export class ScoreAudioPanel {
     this.panel = parent;
     this.panel.hidden = true;
     const controls = this.panel.createDiv({cls: "partitura-audio-controls"});
-    this.play = controls.createEl("button", {cls: "clickable-icon partitura-audio-play", attr: {type: "button"}});
     this.trackTitle = controls.createEl("button", {
       cls: "partitura-audio-title", attr: {type: "button", "aria-haspopup": "menu"},
     });
@@ -137,6 +136,8 @@ export class ScoreAudioPanel {
       if (this.data.tracks.length) this.showActions();
       else this.pick();
     };
+    controls.createDiv({cls: "partitura-toolbar-divider", attr: {"aria-hidden": "true"}});
+    this.play = controls.createEl("button", {cls: "clickable-icon partitura-audio-play", attr: {type: "button"}});
     this.speed = controls.createEl("button", {
       cls: "partitura-audio-speed", text: "1×",
       attr: {type: "button", "aria-label": "Playback speed: 1×", "aria-haspopup": "menu"},
@@ -150,7 +151,7 @@ export class ScoreAudioPanel {
     this.bookmarks = controls.createEl("button", {
       cls: "clickable-icon", attr: {type: "button", "aria-label": "Audio markers", title: "Audio markers", "aria-haspopup": "menu"},
     });
-    setIcon(this.bookmarks, "flag");
+    setIcon(this.bookmarks, "map-pin");
     this.bookmarks.onclick = () => this.showMarkers();
     this.loopButton = controls.createEl("button", {
       cls: "partitura-audio-loop-button", attr: {type: "button", "aria-label": "A/B loop", "aria-haspopup": "menu"},
