@@ -367,6 +367,7 @@ export class PartituraView extends FileView {
     });
     this.exitPerformanceButton.hidden = true;
     setIcon(this.exitPerformanceButton, "minimize");
+    this.exitPerformanceButton.createSpan({text: "Exit"});
     this.exitPerformanceButton.addEventListener("click", () => this.togglePerformanceMode());
     const audioHost = this.contentEl.createDiv({cls: "partitura-audio-host"});
     audioHost.hidden = true;

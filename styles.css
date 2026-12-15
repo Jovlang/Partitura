@@ -320,6 +320,67 @@
   background: var(--background-primary);
 }
 
+/* Mobile workspace panes can establish a containing block for fixed children.
+   Release only the active reader's ancestor chain, without moving live canvases
+   or audio out of the leaf. Menus and modal layers stay above the reader. */
+body.is-mobile :is(.app-container, .app-container *):has(.partitura-view.partitura-performance) {
+  transform: none !important;
+  translate: none !important;
+  perspective: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  contain: none !important;
+  container-type: normal !important;
+  will-change: auto !important;
+  clip-path: none !important;
+  isolation: auto;
+  z-index: auto !important;
+}
+
+body.is-mobile .view-content.partitura-view.partitura-performance {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  z-index: var(--layer-popover, 30);
+}
+
+.partitura-performance-exit > span {
+  display: none;
+}
+
+body.is-mobile .partitura-performance .partitura-performance-exit:not([hidden]) {
+  --icon-size: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100px;
+  min-width: 100px;
+  height: 56px;
+  min-height: 56px;
+  font-size: 17px;
+  font-weight: 600;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 22%);
+  z-index: 2;
+  touch-action: manipulation;
+}
+
+body.is-mobile .partitura-performance-exit > span {
+  display: inline;
+}
+
+body.is-mobile .partitura-performance-exit svg {
+  width: 26px;
+  height: 26px;
+}
+
 .partitura-audio-toggle.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
@@ -345,6 +406,20 @@
   padding-top: calc(var(--partitura-safe-top) + 2px);
   padding-left: calc(var(--partitura-safe-left) + 10px);
   padding-right: calc(var(--partitura-safe-right) + 56px);
+}
+
+body.is-mobile .partitura-performance > .partitura-audio-host:not([hidden]) {
+  padding-right: calc(var(--partitura-safe-right) + 112px);
+  min-height: calc(var(--partitura-safe-top) + 64px);
+  display: grid;
+  align-content: center;
+}
+
+@media (max-width: 560px) {
+  body.is-mobile .partitura-performance > .partitura-audio-host:not([hidden]) {
+    padding-top: calc(var(--partitura-safe-top) + 64px);
+    padding-right: calc(var(--partitura-safe-right) + 10px);
+  }
 }
 
 .partitura-performance > .partitura-audio-host:not([hidden]) ~ .partitura-viewer-body {
