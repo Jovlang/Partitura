@@ -1,13 +1,14 @@
 import {App, Modal, Notice} from "obsidian";
 import {drawPageAnnotations} from "./annotation-renderer";
 import type {AnnotationDocument} from "./model";
-import {original, visiblePages, type PageEdit, type PageEdits} from "./page-edits";
+import {original, pageTransform, turnPages, visiblePages, type PageEdit, type PageEdits} from "./page-edits";
 import type {PdfDocument, PdfRenderTask} from "./pdf-types";
 
 export class PageEditor extends Modal {
   private edits: PageEdits;
   private task?: PdfRenderTask;
   private generation = 0;
+  private source?: {buffer: HTMLCanvasElement; width: number; height: number};
 
   constructor(app: App, private pdf: PdfDocument, private score: AnnotationDocument,
     private number: number, private applyEdits: (edits: PageEdits, page: number) => void) {
@@ -18,6 +19,7 @@ export class PageEditor extends Modal {
   onClose(): void {
     this.generation++;
     this.task?.cancel?.();
+    this.source = undefined;
     this.contentEl.empty();
   }
 
@@ -34,17 +36,24 @@ export class PageEditor extends Modal {
     const stage = root.createDiv({cls: "partitura-edit-stage"});
     const canvas = stage.createEl("canvas");
     const frame = stage.createDiv({cls: "partitura-edit-frame"});
+    const turns = root.createDiv();
+    const scope = turns.createEl("select", {attr: {"aria-label": "Rotate pages"}});
+    scope.createEl("option", {value: "page", text: "This page"});
+    scope.createEl("option", {value: "all", text: "All pages"});
+    const left = turns.createEl("button", {text: "↶ 90°", attr: {"aria-label": "Rotate 90° counterclockwise"}});
+    const right = turns.createEl("button", {text: "↷ 90°", attr: {"aria-label": "Rotate 90° clockwise"}});
+    const orientation = turns.createEl("output", {attr: {"aria-live": "polite"}});
     const controls = root.createDiv();
     const angle = controls.createEl("input", {attr: {type: "range", min: "-15", max: "15", step: "0.1",
       "aria-label": "Deskew angle in degrees"}});
     const label = controls.createEl("output");
-    const reset = controls.createEl("button", {text: "Reset crop & angle"});
+    const reset = controls.createEl("button", {text: "Reset this page"});
     root.createEl("small", {text: "Drag the blue edges to crop. Removed pages can be restored from the page list. The original PDF stays unchanged."});
     const actions = root.createDiv();
     actions.createEl("button", {text: "Cancel"}).onclick = () => this.close();
     actions.createEl("button", {text: "Apply", cls: "mod-cta"}).onclick = () => {
       for (const [key, edit] of Object.entries(this.edits)) {
-        if (!edit.removed && !edit.degrees && !edit.left && !edit.top && !edit.right && !edit.bottom) delete this.edits[key];
+        if (!edit.removed && !edit.rotation && !edit.degrees && !edit.left && !edit.top && !edit.right && !edit.bottom) delete this.edits[key];
       }
       try {
         visiblePages(this.pdf.numPages, this.edits);
@@ -67,13 +76,40 @@ export class PageEditor extends Modal {
       remove.setText(e.removed ? "Restore page" : "Remove page");
       stage.style.opacity = e.removed ? "0.45" : "1";
     };
+    const positionFrame = () => {
+      const e = current();
+      frame.style.inset = [e.top, e.right, e.bottom, e.left].map(n => n * 100 + "%").join(" ");
+    };
     const paint = () => {
       const e = current();
       angle.value = String(e.degrees);
       label.setText(e.degrees.toFixed(1) + "°");
-      canvas.style.transform = "rotate(" + e.degrees + "deg)";
-      frame.style.inset = [e.top, e.right, e.bottom, e.left].map(n => n * 100 + "%").join(" ");
+      orientation.setText((e.rotation ?? 0) + "°");
+      if (!this.source) return;
+      const {width, height, buffer} = this.source;
+      const t = pageTransform(width, height, e);
+      const ratio = t.fullWidth / t.fullHeight;
+      stage.style.width = "min(100%, " + (ratio * 44) + "vh)";
+      canvas.style.aspectRatio = String(ratio);
+      if (canvas.width !== Math.ceil(t.fullWidth)) canvas.width = Math.ceil(t.fullWidth);
+      if (canvas.height !== Math.ceil(t.fullHeight)) canvas.height = Math.ceil(t.fullHeight);
+      const context = canvas.getContext("2d")!;
+      context.resetTransform();
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.scale(canvas.width / t.fullWidth, canvas.height / t.fullHeight);
+      // Show the area outside the crop under the dimmed mask, using the
+      // reader's exact transform with only the crop origin added back.
+      context.translate(t.cropX, t.cropY);
+      context.transform(...t.matrix);
+      context.drawImage(buffer, 0, 0, width, height, 0, 0, width, height);
+      positionFrame();
     };
+    const rotate = (delta: 90 | -90) => {
+      turnPages(this.edits, this.pdf.numPages, scope.value === "all" ? "all" : this.number, delta);
+      paint();
+    };
+    left.onclick = () => rotate(-90);
+    right.onclick = () => rotate(90);
     for (const edge of ["left", "right", "top", "bottom"] as const) {
       const handle = frame.createDiv({cls: "edge-" + edge});
       const horizontal = edge === "left" || edge === "right";
@@ -90,7 +126,7 @@ export class PageEditor extends Modal {
             : (move.clientY - event.clientY) / rect.height;
           const sign = edge === "left" || edge === "top" ? 1 : -1;
           edit[edge] = Math.max(0, Math.min(0.9 - edit[opposite[edge]], start + sign * delta));
-          paint();
+          positionFrame();
         };
       };
     }
@@ -98,13 +134,16 @@ export class PageEditor extends Modal {
     reset.onclick = () => { this.edits[this.number] = {...original, removed: current().removed}; paint(); };
     remove.onclick = () => { current().removed = !current().removed; update(); };
     const show = (number: number) => {
+      this.source = undefined;
       this.number = number;
       update();
       paint();
       const generation = ++this.generation;
       this.task?.cancel?.();
       canvas.width = 0;
-      void this.preview(number, canvas, generation).catch(error => {
+      void this.preview(number, canvas, generation).then(() => {
+        if (generation === this.generation) paint();
+      }).catch(error => {
         if (generation === this.generation) new Notice("Preview failed: " + String(error));
       });
     };
@@ -127,11 +166,7 @@ export class PageEditor extends Modal {
     await this.task.promise;
     if (generation !== this.generation) return;
     const ink = this.score.pages[number];
-    if (ink) drawPageAnnotations(canvasContext, ink, buffer.width, buffer.height);
-    canvas.width = buffer.width;
-    canvas.height = buffer.height;
-    const ratio = viewport.width / viewport.height;
-    canvas.parentElement!.style.width = "min(100%, " + (ratio * 44) + "vh)";
-    canvas.getContext("2d")!.drawImage(buffer, 0, 0);
+    if (ink) drawPageAnnotations(canvasContext, ink, viewport.width, viewport.height);
+    this.source = {buffer, width: viewport.width, height: viewport.height};
   }
 }

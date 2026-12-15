@@ -738,3 +738,16 @@
 .partitura-edit-frame .edge-right { right: -10px; }
 .partitura-edit-frame .edge-top { top: -10px; }
 .partitura-edit-frame .edge-bottom { bottom: -10px; }
+
+.partitura-editor :is(button, select) {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.partitura-editor output { min-width: 4ch; font-variant-numeric: tabular-nums; }
+.partitura-editor input[type="range"] { width: min(44vw, 200px); }
+@media (pointer: coarse) {
+  .partitura-editor input[type="range"] { margin-block: 20px; }
+  .partitura-edit-frame :is(.edge-left, .edge-right) { width: 54px; }
+  .partitura-edit-frame :is(.edge-top, .edge-bottom) { height: 54px; }
+}

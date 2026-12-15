@@ -60,9 +60,10 @@ Both notes link to the same PDF. Partitura exposes these relationships through O
 
 Choose **Edit pages** (crop icon) in the toolbar or right-click a thumbnail. The editor shows the original page with your annotations.
 
-1. Straighten the scan with the angle slider (±15°), then drag the blue edges to trim the margins. **Reset crop & angle** restores the original framing.
-2. Use **Remove page** to skip a page. Move between pages with the arrows or page list to edit several before applying. To bring a page back, select its **(removed)** entry and choose **Restore page**. Keep at least one page.
-3. Choose **Apply** to save all changes or **Cancel** to discard them. Page edits are separate from ink undo/redo. Reopen the editor to reset or restore pages.
+1. Choose **This page** or **All pages**, then tap **↶ 90°** or **↷ 90°**. Each tap turns the selected pages relative to their current orientation, including removed pages when rotating the whole score. Existing crop edges turn with the music.
+2. Straighten the current page with the ±15° slider, then drag the blue edges to trim margins. The scope selector affects only the rotation buttons. **Reset this page** clears its rotation, deskew and crop without changing whether it is removed.
+3. Use **Remove page** to skip a page. Move between pages with the arrows or page list to edit several before applying. To bring a page back, select its **(removed)** entry and choose **Restore page**. Keep at least one page.
+4. Choose **Apply** to save all changes or **Cancel** to discard them. Page edits are separate from ink undo/redo. Reopen the editor to reset or restore pages.
 
 Thumbnails, annotations, bookmarks, and links keep their original PDF page numbers. Restore a removed page to use its bookmarks again. **Export flattened PDF** applies the crop and rotation and omits removed pages. Cropping hides content; it is not secure redaction. Page editing is unavailable for scores with experimental 4SB overlays.
 
@@ -132,7 +133,7 @@ On desktops with ample RAM, enable **Settings → Partitura → High-memory desk
 
 For a PDF named `Requiem.pdf`, Partitura creates `Requiem.partitura.json` when you edit pages, save annotations, change spread pairing, or add a bookmark. Coordinates and widths are normalized to the PDF page so annotations remain aligned at different display sizes. Partitura filters and simplifies incoming stroke samples, stores them as compact tuples, and queues saves in revision order.
 
-Partitura migrates older formats on load. Format v5 identifies the source PDF using its size and a fingerprint derived from its first and last 64 KiB to detect accidental replacement. Format v6 adds the spread-pairing offset. Format v7 adds named page bookmarks. Format v8 adds page edits. Scores without page edits still use v7 with bookmarks or v6 without them. Update Partitura on all devices before editing pages; older builds cannot read v8 sidecars.
+Partitura migrates older formats on load. Format v5 identifies the source PDF using its size and a fingerprint derived from its first and last 64 KiB to detect accidental replacement. Format v6 adds the spread-pairing offset. Format v7 adds named page bookmarks. Format v8 stores crop, deskew and page removal. Existing v8 sidecars open without any added rotation. A score with quarter turns uses v9; clearing all quarter turns returns it to v8 or earlier. Scores without page edits use v7 with bookmarks or v6 without them. **Update all devices to 0.9.14 or later before saving quarter turns.** Older versions cannot read v9 sidecars.
 
 Partitura moves the annotation sidecar when you rename or move its PDF in Obsidian, provided the destination is free. If a PDF and its sidecar move together, a matching fingerprint lets Partitura update the stored path when reopened. A fingerprint mismatch blocks annotation edits to protect the existing sidecar.
 

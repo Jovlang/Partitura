@@ -1,11 +1,14 @@
 import type {PdfDocument, PdfViewport} from "./pdf-types";
 
-// Margins are fractions of the original, upright page, after rotation about its center.
+export type Rotation = 0 | 90 | 180 | 270;
+
+// Margins are fractions of the oriented page, after deskew about its center.
 export interface PageEdit {
   left: number;
   top: number;
   right: number;
   bottom: number;
+  rotation?: Rotation; // clockwise relative to the PDF viewport; absent in v8
   degrees: number;
   removed: boolean;
 }
@@ -17,6 +20,7 @@ export function parsePageEdits(raw: unknown): PageEdits {
   const edits: PageEdits = {};
   for (const [key, e] of Object.entries(raw)) {
     if (!/^[1-9]\d*$/.test(key) || !e || typeof e.removed !== "boolean" ||
+        (e.rotation !== undefined && ![0, 90, 180, 270].includes(e.rotation)) ||
         !Number.isFinite(e.degrees) || Math.abs(e.degrees) > 15 ||
         ![e.left, e.top, e.right, e.bottom].every(n => Number.isFinite(n) && n >= 0) ||
         e.left + e.right > 0.900001 || e.top + e.bottom > 0.900001) {
@@ -33,14 +37,43 @@ export function visiblePages(count: number, edits: PageEdits): number[] {
   return pages;
 }
 
+// Keep the same part of the score visible when turning an already cropped page.
+export function turnPage(edit: PageEdit, delta: 90 | -90): PageEdit {
+  const {left, top, right, bottom} = edit;
+  const margins = delta === 90
+    ? {left: bottom, top: left, right: top, bottom: right}
+    : {left: top, top: right, right: bottom, bottom: left};
+  const result = {...edit, ...margins};
+  const rotation = ((edit.rotation ?? 0) + delta + 360) % 360 as Rotation;
+  if (rotation) result.rotation = rotation;
+  else delete result.rotation;
+  return result;
+}
+
+export function turnPages(edits: PageEdits, count: number, target: number | "all", delta: 90 | -90): void {
+  const first = target === "all" ? 1 : target;
+  const last = target === "all" ? count : target;
+  for (let n = first; n <= last; n++) edits[n] = turnPage(edits[n] ?? original, delta);
+}
+
 export function pageTransform(width: number, height: number, edit: PageEdit) {
+  const rotation = edit.rotation ?? 0;
+  const swap = rotation === 90 || rotation === 270;
+  const fullWidth = swap ? height : width;
+  const fullHeight = swap ? width : height;
   const angle = edit.degrees * Math.PI / 180;
-  const c = Math.cos(angle), s = Math.sin(angle);
-  const x = (width * (1 - c) + height * s) / 2 - width * edit.left;
-  const y = (height * (1 - c) - width * s) / 2 - height * edit.top;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  // Compose the exact quarter turn with deskew, then translate into the crop.
+  const [c, s] = rotation === 90 ? [-sin, cos] as const
+    : rotation === 180 ? [-cos, -sin] as const
+    : rotation === 270 ? [sin, -cos] as const : [cos, sin] as const;
+  const cropX = fullWidth * edit.left, cropY = fullHeight * edit.top;
+  const x = (fullWidth - width * c + height * s) / 2 - cropX;
+  const y = (fullHeight - height * c - width * s) / 2 - cropY;
   return {
-    width: width * (1 - (edit.left + edit.right)),
-    height: height * (1 - (edit.top + edit.bottom)),
+    fullWidth, fullHeight, cropX, cropY,
+    width: fullWidth * (1 - (edit.left + edit.right)),
+    height: fullHeight * (1 - (edit.top + edit.bottom)),
     sourceWidth: width, sourceHeight: height,
     matrix: [c, s, -s, c, x, y] as [number, number, number, number, number, number],
     inverse(px: number, py: number) {

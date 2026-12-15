@@ -2,7 +2,7 @@ import {parsePageEdits, type PageEdits} from "./page-edits";
 import {simplifyStrokePoints} from "./simplify";
 
 const VERSION_WITHOUT_BOOKMARKS = 6 as const;
-export const SIDECAR_VERSION = 8 as const;
+export const SIDECAR_VERSION = 9 as const;
 
 export type AnnotationTool = "pen" | "highlighter";
 
@@ -106,6 +106,7 @@ export function parseAnnotationDocument(
       value.version !== 5 &&
       value.version !== VERSION_WITHOUT_BOOKMARKS &&
       value.version !== 7 &&
+      value.version !== 8 &&
       value.version !== SIDECAR_VERSION)
   ) {
     throw new Error("Unsupported Partitura annotation format");
@@ -138,7 +139,7 @@ export function parseAnnotationDocument(
     settings,
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : new Date(0).toISOString(),
     pages,
-    ...(sourceVersion === SIDECAR_VERSION && value.pageEdits !== undefined ? {pageEdits: parsePageEdits(value.pageEdits)} : {}),
+    ...(sourceVersion >= 8 && value.pageEdits !== undefined ? {pageEdits: parsePageEdits(value.pageEdits)} : {}),
     bookmarks: parseBookmarks(value.bookmarks)
   };
 }
@@ -186,9 +187,10 @@ export function serializeAnnotationDocument(
       }
     ])
   );
+  const hasRotation = Object.values(document.pageEdits ?? {}).some(edit => edit.rotation);
   return JSON.stringify({
     // Write the oldest lossless format for older clients.
-    version: document.pageEdits ? SIDECAR_VERSION : document.bookmarks.length ? 7 : VERSION_WITHOUT_BOOKMARKS,
+    version: hasRotation ? SIDECAR_VERSION : document.pageEdits ? 8 : document.bookmarks.length ? 7 : VERSION_WITHOUT_BOOKMARKS,
     pageEdits: document.pageEdits,
     ...(document.bookmarks.length ? {bookmarks: document.bookmarks} : {}),
     source: document.source,

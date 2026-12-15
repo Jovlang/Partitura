@@ -1,5 +1,5 @@
-import {visiblePages, type PageEdit} from "./page-edits";
-import {PDFDocument, PDFPage, pushGraphicsState, popGraphicsState,
+import {turnPage, pageTransform, visiblePages, type PageEdit} from "./page-edits";
+import {degrees, PDFDocument, PDFPage, pushGraphicsState, popGraphicsState,
   concatTransformationMatrix, rectangle, clip, endPath} from "pdf-lib";
 import {drawPageAnnotations} from "./annotation-renderer";
 import type {AnnotationDocument, PageAnnotations} from "./model";
@@ -129,15 +129,16 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 // run upwards; /Rotate also changes which edges correspond to the visible margins.
 function editExportPage(page: PDFPage, edit: PageEdit): void {
   const {x, y, width, height} = page.getCropBox();
-  const rotation = normalizeRotation(page.getRotation().angle);
-  const {left, top, right, bottom} = edit;
-  const [l, b, r, t] = rotation === 90 ? [top, left, bottom, right] as const
-    : rotation === 180 ? [right, top, left, bottom] as const
-    : rotation === 270 ? [bottom, right, top, left] as const
-    : [left, bottom, right, top] as const;
+  const rotation = normalizeRotation(page.getRotation().angle + (edit.rotation ?? 0));
+  page.setRotation(degrees(rotation));
+  // /Rotate handles the quarter turns. Express the oriented crop in the
+  // unrotated PDF frame, then reflect the shared deskew matrix across Y.
+  let native = edit;
+  for (let angle = rotation; angle > 0; angle -= 90) native = turnPage(native, -90);
+  const geometry = pageTransform(width, height, {...native, rotation: 0});
   if (edit.degrees) {
-    const a = -edit.degrees * Math.PI / 180;
-    const c = Math.cos(a), s = Math.sin(a);
+    const [c, sin] = geometry.matrix;
+    const s = -sin;
     const cx = x + width / 2, cy = y + height / 2;
     const ctx = page.doc.context;
     page.node.normalize();
@@ -148,7 +149,7 @@ function editExportPage(page: PDFPage, edit: PageEdit): void {
     ]);
     page.node.wrapContentStreams(ctx.register(start), ctx.register(ctx.contentStream([popGraphicsState()])));
   }
-  const box = [x + l * width, y + b * height, width * (1 - (l + r)), height * (1 - (b + t))] as const;
+  const box = [x + geometry.cropX, y + native.bottom * height, geometry.width, geometry.height] as const;
   page.setMediaBox(...box);
   page.setCropBox(...box);
 }
