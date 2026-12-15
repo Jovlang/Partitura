@@ -158,7 +158,7 @@ export class PageEditor extends Modal {
     if (generation !== this.generation) return;
     const base = page.getViewport({scale: 1});
     const viewport = page.getViewport({scale: 1600 / Math.max(base.width, base.height)});
-    const buffer = canvas.ownerDocument.createElement("canvas");
+    const buffer = canvas.ownerDocument.createDocumentFragment().createEl("canvas");
     buffer.width = Math.ceil(viewport.width);
     buffer.height = Math.ceil(viewport.height);
     const canvasContext = buffer.getContext("2d")!;

@@ -15,15 +15,25 @@ export interface PageEdit {
 export type PageEdits = Record<string, PageEdit>;
 export const original: PageEdit = {left: 0, top: 0, right: 0, bottom: 0, degrees: 0, removed: false};
 
+function isMargin(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function isPageEdit(value: unknown): value is PageEdit {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const {removed, rotation, degrees, left, top, right, bottom} = value as Record<string, unknown>;
+  return typeof removed === "boolean" &&
+    (rotation === undefined || rotation === 0 || rotation === 90 || rotation === 180 || rotation === 270) &&
+    typeof degrees === "number" && Number.isFinite(degrees) && Math.abs(degrees) <= 15 &&
+    isMargin(left) && isMargin(top) && isMargin(right) && isMargin(bottom) &&
+    left + right <= 0.900001 && top + bottom <= 0.900001;
+}
+
 export function parsePageEdits(raw: unknown): PageEdits {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid page edits");
   const edits: PageEdits = {};
-  for (const [key, e] of Object.entries(raw)) {
-    if (!/^[1-9]\d*$/.test(key) || !e || typeof e.removed !== "boolean" ||
-        (e.rotation !== undefined && ![0, 90, 180, 270].includes(e.rotation)) ||
-        !Number.isFinite(e.degrees) || Math.abs(e.degrees) > 15 ||
-        ![e.left, e.top, e.right, e.bottom].every(n => Number.isFinite(n) && n >= 0) ||
-        e.left + e.right > 0.900001 || e.top + e.bottom > 0.900001) {
+  for (const [key, e] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[1-9]\d*$/.test(key) || !isPageEdit(e)) {
       throw new Error("Invalid page edit: " + key);
     }
     edits[key] = e;
