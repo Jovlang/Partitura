@@ -44,7 +44,6 @@ Use **Edit pages** or right-click a thumbnail to rotate, crop, deskew, remove, a
 | Feature | Status and remaining work |
 |---|---|
 | [Audio-synced page turns](https://forscore.co/documentation/audio/) | **Partial.** Audio markers move the playback position, not the score. Record page turns during playback and replay them automatically for each track. |
-| [Pitch adjustment](https://forscore.co/documentation/audio/) | **Partial.** Partitura supports speed changes. forScore also supports independent pitch adjustment for eligible tracks. Let singers transpose the audio track without changing the tempo. |
 | [Metronome](https://forscore.co/documentation/metronome/) | **Missing.** Save tempo and time signature per piece or movement and start the click from the reader. |
 | [Musical stamps and selection tools](https://forscore.co/documentation/annotation/) | **Partial.** Supplement freehand drawing and text with reusable musical symbols. Let users select, move, and copy several strokes together. |
 | [Page rearrangement](https://forscore.co/documentation/rearrange/) | **Missing.** Move or repeat pages in a performance copy without changing the original. This lets singers follow predetermined cuts simply by turning forward. |
@@ -56,6 +55,8 @@ Use **Edit pages** or right-click a thumbnail to rotate, crop, deskew, remove, a
 - **[Setlist sharing](https://forscore.co/documentation/setlists/) — Missing.** Package the program order and scores for recipients who do not share the vault.
 
 ## Outside the gap list
+
+- **[Pitch adjustment](https://forscore.co/documentation/audio/) (0.9.16).** Partitura can transpose eligible practice tracks by ±12 semitones independently of tempo. Limited to mono or stereo recordings up to 10 minutes and 32 MiB; the setting resets on track changes. forScore also restricts adjustments by track type.
 
 - **A/B looping is available in 0.9.12.** Each track retains its loop points until the score closes. Saving them across sessions would be a separate enhancement.
 - **Two-page spreads with adjustable page pairing, named page bookmarks, and PDF export with native Partitura annotations** are already available.

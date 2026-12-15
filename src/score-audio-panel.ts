@@ -1,3 +1,4 @@
+import {PracticeClock, encodePracticeTrack} from "./audio-pitch";
 import {App, FuzzySuggestModal, Menu, Modal, Setting, TFile, setIcon} from "obsidian";
 import {AudioLoopSession, minAudioLoopSeconds} from "./audio-loop";
 import type {AudioLoopState} from "./audio-loop";
@@ -98,6 +99,14 @@ export class ScoreAudioPanel {
   private readonly bookmarks: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
   private rate = 1;
+  private readonly clock: PracticeClock;
+  private readonly pitch: HTMLButtonElement;
+  private readonly pitchSupported: boolean;
+  private trackFile: TFile | null = null;
+  private pcm: ReturnType<typeof encodePracticeTrack> | null = null;
+  private pitchUrl: string | null = null;
+  private preparing = false;
+  private steps = 0;
   private readonly status: HTMLElement;
   private readonly scorePath: string;
   private data: ScoreAudioDocument;
@@ -142,6 +151,11 @@ export class ScoreAudioPanel {
       attr: {type: "button", "aria-label": "Playback speed: 100%", "aria-haspopup": "menu"},
     });
     this.speed.onclick = () => this.showSpeeds();
+    this.pitch = controls.createEl("button", {
+      cls: "partitura-audio-speed", attr: {type: "button", "aria-haspopup": "menu"},
+    });
+    this.setPitchLabel(0);
+    this.pitch.onclick = () => this.showPitch();
     this.bookmarks = controls.createEl("button", {
       cls: "clickable-icon", attr: {type: "button", "aria-label": "Audio markers", title: "Audio markers", "aria-haspopup": "menu"},
     });
@@ -155,6 +169,8 @@ export class ScoreAudioPanel {
     this.loopButton.onclick = () => this.showLoopMenu();
     this.loopNotice = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
     this.player = this.panel.createEl("audio", {attr: {preload: "metadata", hidden: ""}});
+    this.clock = new PracticeClock(this.player);
+    this.pitchSupported = "preservesPitch" in this.player || "webkitPreservesPitch" in this.player;
     this.player.preservesPitch = true;
     // Older WebKit versions expose the prefixed pitch control.
     const webkit = this.player as HTMLAudioElement & {webkitPreservesPitch?: boolean};
@@ -162,7 +178,7 @@ export class ScoreAudioPanel {
     this.status = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
     this.audioDocument = this.panel.ownerDocument;
     const frameWindow = this.audioDocument.defaultView ?? window;
-    this.playback = new AudioLoopPlayback(this.player, this.loop, {
+    this.playback = new AudioLoopPlayback(this.clock, this.loop, {
       available: () => this.audioAvailable(),
       visible: () => this.audioDocument.visibilityState === "visible",
       requestFrame: callback => frameWindow.requestAnimationFrame(callback),
@@ -175,6 +191,11 @@ export class ScoreAudioPanel {
     this.audioDocument.addEventListener("visibilitychange", this.onVisibilityChange);
     this.player.onerror = () => {
       if (this.disposed || !this.player.hasAttribute("src") || !this.player.error) return;
+      if (this.steps) {
+        void this.transpose(0);
+        this.status.setText("Transposed playback failed. Restored the original key.");
+        return;
+      }
       this.playback.failSource();
       this.status.setText("Could not play this file. Check that it has synced and that this device supports its format.");
       this.updateTransport();
@@ -244,7 +265,7 @@ export class ScoreAudioPanel {
 
   private revalidateLoop(): void {
     if (!this.audioAvailable() || this.player.readyState < this.player.HAVE_METADATA) return;
-    this.loop.revalidate(this.player.duration);
+    this.loop.revalidate(this.clock.duration);
     this.playback.loopChanged();
   }
 
@@ -256,15 +277,15 @@ export class ScoreAudioPanel {
     const markers = [...(track.markers ?? [])].sort((a, b) => a.seconds - b.seconds);
     for (const marker of markers) {
       menu.addItem(item => item.setTitle(formatTime(marker.seconds) + " · " + marker.label)
-        .setDisabled(this.seek.disabled || marker.seconds > this.player.duration).onClick(() => {
+        .setDisabled(this.seek.disabled || marker.seconds > this.clock.duration).onClick(() => {
           if (generation !== this.playback.sourceGeneration || this.seek.disabled) return;
-          this.playback.manualSeek(Math.min(marker.seconds, this.player.duration));
+          this.playback.manualSeek(Math.min(marker.seconds, this.clock.duration));
           if (this.markerPlayback.get() && this.player.paused) this.playback.start();
           this.updateTransport();
         }));
     }
     if (markers.length) menu.addSeparator();
-    const markTime = this.player.currentTime;
+    const markTime = this.clock.currentTime;
     menu.addItem(item => item.setTitle("Mark " + formatTime(markTime)).setIcon("bookmark-plus")
       .setDisabled(!this.editable || this.busy || this.seek.disabled || markers.length >= 100).onClick(() => {
         const modal = new TrackNameModal(this.app, "", label => {
@@ -301,7 +322,7 @@ export class ScoreAudioPanel {
 
   private canEditLoop(): boolean {
     return !this.busy && this.audioAvailable() && this.player.readyState >= this.player.HAVE_METADATA &&
-      Number.isFinite(this.player.duration) && this.player.duration > 0;
+      Number.isFinite(this.clock.duration) && this.clock.duration > 0;
   }
 
   private showLoopMenu(): void {
@@ -324,17 +345,17 @@ export class ScoreAudioPanel {
       this.updateTransport();
     };
     menu.addItem(item => item.setTitle("Set A at current position").onClick(run(() => {
-      const error = this.loop.setA(this.player.currentTime, this.player.duration);
+      const error = this.loop.setA(this.clock.currentTime, this.clock.duration);
       return error ? audioLoopErrors[error] : null;
     })));
     menu.addItem(item => item.setTitle("Set B at current position").onClick(run(() => {
-      const error = this.loop.setB(this.player.currentTime, this.player.duration);
+      const error = this.loop.setB(this.clock.currentTime, this.clock.duration);
       return error ? audioLoopErrors[error] : null;
     }, true)));
     menu.addSeparator();
     menu.addItem(item => item.setTitle("Repeat A/B").setChecked(enabled).setDisabled(state.kind !== "range").onClick(run(() => {
       if (this.loop.state.kind === "range" && this.loop.state.enabled) this.loop.disable();
-      else if (!this.loop.enable(this.player.duration)) return "Set valid A and B points first.";
+      else if (!this.loop.enable(this.clock.duration)) return "Set valid A and B points first.";
       return null;
     }, true)));
     menu.addItem(item => item.setTitle("Clear A/B").setDisabled(state.kind === "empty").onClick(run(() => {
@@ -348,7 +369,7 @@ export class ScoreAudioPanel {
   private updateLoopControls(): void {
     this.loopButton.disabled = !this.canEditLoop();
     const state = this.loop.state;
-    const duration = this.seek.disabled ? 0 : this.player.duration;
+    const duration = this.seek.disabled ? 0 : this.clock.duration;
     if (this.drawnLoop === state && this.drawnDuration === duration) return;
     this.drawnLoop = state;
     this.drawnDuration = duration;
@@ -363,6 +384,81 @@ export class ScoreAudioPanel {
     const label = `A/B loop ${enabled ? "on" : "off"}${a === null ? "" : `: ${loopPointSummary(state)}`}`;
     this.loopButton.setAttribute("aria-label", label);
     this.loopButton.title = label;
+  }
+
+  private showPitch(): void {
+    const menu = new Menu();
+    const generation = this.playback.sourceGeneration;
+    for (const steps of [0, ...Array.from({length: 24}, (_, i) => i < 12 ? i + 1 : 11 - i)]) {
+      const label = steps ? (steps > 0 ? "+" : "") + steps + (Math.abs(steps) === 1 ? " semitone" : " semitones") : "Original key";
+      menu.addItem(item => item.setTitle(label).setChecked(steps === this.steps).onClick(() => {
+        if (generation === this.playback.sourceGeneration) void this.transpose(steps);
+      }));
+    }
+    const rect = this.pitch.getBoundingClientRect();
+    menu.showAtPosition({x: rect.left, y: rect.bottom}, this.pitch.ownerDocument);
+  }
+
+  private async transpose(steps: number): Promise<void> {
+    const file = this.trackFile;
+    if (!file || this.preparing || this.steps === steps || this.disposed) return;
+    const generation = this.playback.sourceGeneration;
+    if (steps && !this.pcm) {
+      if (file.stat.size > 32 * 1024 * 1024 || !(this.clock.duration <= 600) || !this.pitchSupported) {
+        this.status.setText("Transpose requires pitch preservation and a track up to 10 minutes and 32 MiB.");
+        return;
+      }
+      this.preparing = true;
+      this.status.setText("Preparing audio for transposition…");
+      this.updateTransport();
+      try {
+        const bytes = await this.app.vault.readBinary(file);
+        if (generation !== this.playback.sourceGeneration) return;
+        const audio = await new OfflineAudioContext(2, 1, 32000).decodeAudioData(bytes);
+        if (generation !== this.playback.sourceGeneration) return;
+        if (audio.duration > 600) throw new Error("Track too long");
+        this.pcm = encodePracticeTrack(audio);
+      } catch {
+        if (generation === this.playback.sourceGeneration) this.status.setText("Cannot transpose this track. Try a shorter mono or stereo recording.");
+        return;
+      } finally {
+        if (generation === this.playback.sourceGeneration) {
+          this.preparing = false;
+          this.updateTransport();
+        }
+      }
+    }
+    const shifted = steps ? this.pcm?.(steps) : null;
+    const url = shifted ? URL.createObjectURL(shifted.blob) : null;
+    const position = this.clock.currentTime;
+    const playing = this.playback.playing;
+    this.playback.resetSource();
+    this.player.pause();
+    this.clearPitchUrl();
+    this.pitchUrl = url;
+    this.clock.originalDuration = shifted ? this.clock.duration : null;
+    this.clock.ratio = shifted?.ratio ?? 1;
+    this.setPitchLabel(steps);
+    this.status.setText("");
+    this.player.src = url ?? this.app.vault.getResourcePath(file);
+    if (!this.applyRate()) return;
+    // Before metadata arrives, currentTime sets the default playback start.
+    if (position > 0) this.clock.currentTime = position;
+    if (playing) this.playback.start();
+    this.updateTransport();
+  }
+
+  private setPitchLabel(steps: number): void {
+    this.steps = steps;
+    const label = (steps > 0 ? "+" : "") + steps;
+    this.pitch.setText("♪ " + label);
+    this.pitch.title = steps ? "Transpose: " + label + " semitones" : "Transpose: original key";
+    this.pitch.setAttribute("aria-label", this.pitch.title);
+  }
+
+  private clearPitchUrl(): void {
+    if (this.pitchUrl) URL.revokeObjectURL(this.pitchUrl);
+    this.pitchUrl = null;
   }
 
   private showSpeeds(): void {
@@ -425,16 +521,17 @@ export class ScoreAudioPanel {
   private updateTransport(): void {
     const available = this.audioAvailable();
     const playing = this.playback.playing;
-    const duration = Number.isFinite(this.player.duration) ? this.player.duration : 0;
-    const current = duration ? this.player.currentTime : 0;
+    const duration = Number.isFinite(this.clock.duration) ? this.clock.duration : 0;
+    const current = duration ? this.clock.currentTime : 0;
     const action = playing ? "Pause" : "Play";
     if (this.play.getAttribute("aria-label") !== action) setIcon(this.play, playing ? "pause" : "play");
     this.play.setAttribute("aria-label", action);
     this.play.title = action;
     this.play.disabled = !available;
     this.speed.disabled = !available;
+    this.pitch.disabled = !available || this.preparing || this.player.readyState < this.player.HAVE_METADATA;
+    this.seek.disabled = !available || this.player.readyState < this.player.HAVE_METADATA || duration <= 0;
     this.bookmarks.disabled = !this.data.tracks[this.selected] || this.busy;
-    this.seek.disabled = !available || duration <= 0;
     this.seek.max = String(duration);
     this.seek.value = String(current);
     this.seek.setAttribute("aria-valuetext", formatTime(current) + " / " + formatTime(duration));
@@ -488,6 +585,13 @@ export class ScoreAudioPanel {
   private resetPlayer(): void {
     this.clearTrackArtwork();
     this.playback.resetSource();
+    this.trackFile = null;
+    this.pcm = null;
+    this.preparing = false;
+    this.clearPitchUrl();
+    this.clock.originalDuration = null;
+    this.clock.ratio = 1;
+    this.setPitchLabel(0);
     this.loopMenu?.hide();
     this.loopNotice.empty();
     this.player.pause();
@@ -512,23 +616,31 @@ export class ScoreAudioPanel {
       this.status.setText("Audio file not found. Sync it, or add its new location and unlink this entry.");
       return;
     }
+    this.trackFile = file;
     this.player.src = this.app.vault.getResourcePath(file);
     this.queueTrackArtwork(file);
     this.applyRate();
     this.updateTransport();
   }
 
-  private applyRate(): void {
+  private applyRate(): boolean {
     try {
-      this.player.defaultPlaybackRate = this.rate;
-      this.player.playbackRate = this.rate;
+      this.player.defaultPlaybackRate = this.clock.rate(this.rate);
+      this.player.playbackRate = this.clock.rate(this.rate);
     } catch {
+      if (this.steps) {
+        void this.transpose(0);
+        this.status.setText("This speed and pitch combination is not supported. Restored the original key.");
+        return false;
+      }
       this.rate = 1;
+      this.player.defaultPlaybackRate = this.player.playbackRate = 1;
       this.status.setText("This playback speed is not supported on this device.");
     }
     const label = Math.round(this.rate * 100) + "%";
     this.speed.setText(label);
     this.speed.setAttribute("aria-label", "Playback speed: " + label);
+    return true;
   }
 
   private pick(): void {
