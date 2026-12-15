@@ -541,8 +541,12 @@ export class PartituraView extends FileView {
     });
     this.thumbnailButton?.addClass("partitura-thumbnail-toggle");
     this.addActionButton("zoom-out", "Zoom out", "Ctrl/⌘ -", () => this.zoomOut());
-    this.zoomResetButton = this.addActionButton("scan", "Reset zoom", "Ctrl/⌘ 0", () => {
+    this.zoomResetButton = this.addActionButton("search", "Reset zoom", "Ctrl/⌘ 0", () => {
       this.resetZoom();
+    });
+    // Match the adjacent zoom controls with a zero inside the lens.
+    this.zoomResetButton?.querySelector("svg")?.createSvg("ellipse", {
+      attr: {cx: "10.5", cy: "10.5", rx: "2.5", ry: "4"},
     });
     this.addActionButton("zoom-in", "Zoom in", "Ctrl/⌘ +", () => this.zoomIn());
     this.toolbar.createDiv({cls: "partitura-toolbar-divider"});
