@@ -137,15 +137,6 @@ export class ScoreAudioPanel {
       if (this.data.tracks.length) this.showActions();
       else this.pick();
     };
-    const timeline = controls.createDiv({cls: "partitura-audio-timeline"});
-    this.seekRail = timeline.createDiv({cls: "partitura-audio-rail", attr: {"aria-hidden": "true"}});
-    this.loopBand = this.seekRail.createDiv({cls: "partitura-audio-loop-band"});
-    this.loopA = this.seekRail.createSpan({cls: "partitura-audio-loop-mark is-a", text: "A"});
-    this.loopB = this.seekRail.createSpan({cls: "partitura-audio-loop-mark is-b", text: "B"});
-    this.seek = timeline.createEl("input", {
-      cls: "partitura-audio-seek", type: "range", attr: {min: "0", max: "0", step: "0.1", "aria-label": "Playback position"},
-    });
-    this.time = controls.createSpan({cls: "partitura-audio-time"});
     this.speed = controls.createEl("button", {
       cls: "partitura-audio-speed", text: "100%",
       attr: {type: "button", "aria-label": "Playback speed: 100%", "aria-haspopup": "menu"},
@@ -167,6 +158,15 @@ export class ScoreAudioPanel {
     this.loopButton.createSpan({text: "A/B"});
     setIcon(this.loopButton.createSpan({cls: "partitura-audio-loop-check", attr: {"aria-hidden": "true"}}), "check");
     this.loopButton.onclick = () => this.showLoopMenu();
+    const timeline = controls.createDiv({cls: "partitura-audio-timeline"});
+    this.seekRail = timeline.createDiv({cls: "partitura-audio-rail", attr: {"aria-hidden": "true"}});
+    this.loopBand = this.seekRail.createDiv({cls: "partitura-audio-loop-band"});
+    this.loopA = this.seekRail.createSpan({cls: "partitura-audio-loop-mark is-a", text: "A"});
+    this.loopB = this.seekRail.createSpan({cls: "partitura-audio-loop-mark is-b", text: "B"});
+    this.seek = timeline.createEl("input", {
+      cls: "partitura-audio-seek", type: "range", attr: {min: "0", max: "0", step: "0.1", "aria-label": "Playback position"},
+    });
+    this.time = controls.createSpan({cls: "partitura-audio-time"});
     this.loopNotice = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
     this.player = this.panel.createEl("audio", {attr: {preload: "metadata", hidden: ""}});
     this.clock = new PracticeClock(this.player);
