@@ -6,6 +6,7 @@ import {
   Menu,
   Modal,
   Notice,
+  Platform,
   Setting,
   TFile,
   WorkspaceLeaf,
@@ -367,7 +368,7 @@ export class PartituraView extends FileView {
     });
     this.exitPerformanceButton.hidden = true;
     setIcon(this.exitPerformanceButton, "minimize");
-    this.exitPerformanceButton.createSpan({text: "Exit"});
+    this.contentEl.toggleClass("partitura-ipad", Platform.isIosApp && Platform.isTablet);
     this.exitPerformanceButton.addEventListener("click", () => this.togglePerformanceMode());
     const audioHost = this.contentEl.createDiv({cls: "partitura-audio-host"});
     audioHost.hidden = true;
