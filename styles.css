@@ -323,18 +323,18 @@
 /* Mobile workspace panes can establish a containing block for fixed children.
    Release only the active reader's ancestor chain, without moving live canvases
    or audio out of the leaf. Menus and modal layers stay above the reader. */
-body.is-mobile :is(.app-container, .app-container *):has(.partitura-view.partitura-performance) {
-  transform: none !important;
-  translate: none !important;
-  perspective: none !important;
-  filter: none !important;
-  backdrop-filter: none !important;
-  contain: none !important;
-  container-type: normal !important;
-  will-change: auto !important;
-  clip-path: none !important;
+body.is-mobile .app-container.partitura-fullscreen-parent,
+body.is-mobile .app-container .partitura-fullscreen-parent {
+  transform: none;
+  translate: none;
+  perspective: none;
+  filter: none;
+  backdrop-filter: none;
+  contain: none;
+  container-type: normal;
+  will-change: auto;
   isolation: auto;
-  z-index: auto !important;
+  z-index: auto;
 }
 
 body.is-mobile .view-content.partitura-view.partitura-performance {

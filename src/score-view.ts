@@ -105,6 +105,7 @@ export class PartituraView extends FileView {
   private fingerPan: FingerPan | null = null;
   private pinchZoom: PinchZoom | null = null;
   private performanceMode = false;
+  private readonly fullscreenParents: HTMLElement[] = [];
   private pendingPerformanceToggle = false;
   private performanceFrame: number | null = null;
   private performanceButton: HTMLButtonElement | null = null;
@@ -290,6 +291,20 @@ export class PartituraView extends FileView {
     const anchor = restoreLayout ? manager?.captureViewportAnchor() : undefined;
     this.fingerPan?.reset();
     this.clearWheelZoom();
+    // Track the exact nodes so exit also cleans up a detached or moved leaf.
+    if (enabled && Platform.isMobile) {
+      const root = this.contentEl.closest(".app-container");
+      if (root) {
+        for (let node = this.contentEl.parentElement; node; node = node.parentElement) {
+          node.addClass("partitura-fullscreen-parent");
+          this.fullscreenParents.push(node);
+          if (node === root) break;
+        }
+      }
+    } else if (!enabled) {
+      for (const node of this.fullscreenParents) node.removeClass("partitura-fullscreen-parent");
+      this.fullscreenParents.length = 0;
+    }
     this.performanceMode = enabled;
     this.contentEl.toggleClass("partitura-performance", enabled);
     this.scoreContainer?.toggleClass("partitura-performance-pages", enabled);
