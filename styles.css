@@ -764,56 +764,53 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
   top: 50%;
   transform: translateY(-50%);
   height: 8px;
-  border-block: 1px dashed currentColor;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
 }
 
 .partitura-audio-rail.is-active .partitura-audio-loop-band {
-  background: color-mix(in srgb, currentColor 20%, transparent);
-  border-block-style: solid;
+  background: color-mix(in srgb, currentColor 42%, transparent);
 }
 
 .partitura-audio-loop-mark {
   position: absolute;
-  top: 50%;
+  top: calc(50% - 16px);
   transform: translateX(-50%);
+  width: 10px;
   font-size: 10px;
   font-weight: var(--font-semibold, 600);
   line-height: 10px;
   text-align: center;
+  /* Move only the letters apart when the interval is narrower than two labels. */
+  --label-gap: max(0px, (10px - var(--partitura-loop-b) + var(--partitura-loop-a)) / 2);
+  box-sizing: content-box;
 }
 
 .partitura-audio-loop-mark::before {
   content: "";
   position: absolute;
+  top: 10px;
   left: 50%;
   width: 2px;
-  height: 7px;
+  height: 12px;
+  border-radius: 1px;
   transform: translateX(-50%);
   background: currentColor;
 }
 
 .partitura-audio-rail.is-active .partitura-audio-loop-mark {
-  color: color-mix(in srgb, var(--text-normal) 70%, var(--interactive-accent));
+  color: var(--text-accent);
 }
 
-.partitura-audio-rail.is-active .partitura-audio-loop-mark::before {
-  background: var(--interactive-accent);
-}
-
-/* Stagger labels so that even a very short interval has two readable endpoints. */
 .partitura-audio-loop-mark.is-a {
   left: var(--partitura-loop-a);
-  margin-top: -16px;
+  padding-right: calc(2 * var(--label-gap));
 }
-
-.partitura-audio-loop-mark.is-a::before { top: 10px; }
 
 .partitura-audio-loop-mark.is-b {
   left: var(--partitura-loop-b);
-  margin-top: 6px;
+  padding-left: calc(2 * var(--label-gap));
 }
-
-.partitura-audio-loop-mark.is-b::before { bottom: 10px; }
 
 .partitura-audio-timeline input.partitura-audio-seek {
   appearance: none;
