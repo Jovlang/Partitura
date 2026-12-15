@@ -162,7 +162,6 @@ export class ScoreAudioPanel {
       cls: "partitura-audio-loop-button", attr: {type: "button", "aria-label": "A/B loop", "aria-haspopup": "menu"},
     });
     this.loopButton.createSpan({text: "A/B"});
-    setIcon(this.loopButton.createSpan({cls: "partitura-audio-loop-check", attr: {"aria-hidden": "true"}}), "check");
     bindMenuButton(this.loopButton, () => this.showLoopMenu());
     const timeline = controls.createDiv({cls: "partitura-audio-timeline"});
     this.seekRail = timeline.createDiv({cls: "partitura-audio-rail", attr: {"aria-hidden": "true"}});

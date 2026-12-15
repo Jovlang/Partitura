@@ -87,7 +87,7 @@
 }
 
 .partitura-toolbar button.is-active,
-.partitura-audio-controls button.partitura-audio-speed.is-active:not(:disabled) {
+.partitura-audio-controls button:is(.partitura-audio-speed, .partitura-audio-loop-button).is-active:not(:disabled) {
   background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
   color: color-mix(in srgb, var(--text-accent) 74%, var(--text-normal));
   opacity: 1;
@@ -577,8 +577,6 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 }
 
 .partitura-audio-host {
-  --partitura-audio-loop-accent: #549e97;
-  --partitura-audio-on-loop-accent: #042f2e;
   background: var(--background-secondary);
   border-bottom: 1px solid var(--background-modifier-border);
   container-type: inline-size;
@@ -665,24 +663,6 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
   justify-content: center;
   min-width: 48px;
   white-space: nowrap;
-}
-
-.partitura-audio-controls .partitura-audio-loop-button.is-active:not(:disabled) {
-  background: var(--partitura-audio-loop-accent);
-  color: var(--partitura-audio-on-loop-accent);
-}
-
-.partitura-audio-loop-check {
-  display: none;
-}
-
-.partitura-audio-loop-button.is-active .partitura-audio-loop-check {
-  display: inline-flex;
-}
-
-.partitura-audio-loop-check svg {
-  width: 12px;
-  height: 12px;
 }
 
 .partitura-audio-controls .partitura-audio-title {
@@ -774,7 +754,7 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 }
 
 .partitura-audio-rail.is-active {
-  color: var(--partitura-audio-loop-accent);
+  color: var(--interactive-accent);
 }
 
 .partitura-audio-loop-band {
@@ -788,7 +768,7 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 }
 
 .partitura-audio-rail.is-active .partitura-audio-loop-band {
-  background: color-mix(in srgb, currentColor 38%, transparent);
+  background: color-mix(in srgb, currentColor 20%, transparent);
   border-block-style: solid;
 }
 
@@ -813,11 +793,11 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 }
 
 .partitura-audio-rail.is-active .partitura-audio-loop-mark {
-  color: color-mix(in srgb, var(--text-normal) 70%, var(--partitura-audio-loop-accent));
+  color: color-mix(in srgb, var(--text-normal) 70%, var(--interactive-accent));
 }
 
 .partitura-audio-rail.is-active .partitura-audio-loop-mark::before {
-  background: var(--partitura-audio-loop-accent);
+  background: var(--interactive-accent);
 }
 
 /* Stagger labels so that even a very short interval has two readable endpoints. */
