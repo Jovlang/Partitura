@@ -75,7 +75,7 @@ Thumbnails, annotations, bookmarks, and links keep their original PDF page numbe
 - Use the toolbar or Ctrl/⌘ + Z to undo and Ctrl/⌘ + Shift + Z or Ctrl/⌘ + Y to redo. Annotations save automatically to the score’s sidecar, including when Obsidian goes into the background or the score closes.
 - Use **Export flattened PDF** in the toolbar or **Partitura: Export flattened annotated PDF** to share the score with its Partitura annotations. The export creates `Score.annotated.pdf` beside the source PDF and uses the next available numbered name if needed. Large source PDFs require confirmation because export can use substantial memory.
 
-## Practice audio (experimental)
+## Practice audio
 
 Open **Practice audio** from the music note in the score toolbar. Choose **Add track** to link an existing vault audio file. Once tracks are linked, use the track title menu to switch tracks, add another track, rename a label, or unlink a track while keeping its audio file.
 
@@ -156,7 +156,3 @@ Partitura moves the annotation sidecar when you rename or move its PDF in Obsidi
 ## License
 
 Partitura is free software licensed under the [GNU General Public License v3.0 only](LICENSE).
-
-## Moving local data from BetterScore
-
-Partitura installs separately from BetterScore. If you used a development or beta build of BetterScore, close both plugins and back up your vault before migrating. Rename `.betterscore.json` annotation sidecars to `.partitura.json` and `.betterscore-audio.json` audio sidecars to `.partitura-audio.json`, leaving the rest of each filename unchanged. Do not overwrite a Partitura sidecar. The JSON formats are unchanged. Existing import folders and their contents can stay where they are. You can copy `data.json` from the old plugin folder to the new one before enabling Partitura; re-create hotkeys and reopen any pinned score tabs. Disable BetterScore before enabling Partitura.
