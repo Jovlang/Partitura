@@ -138,8 +138,8 @@ export class ScoreAudioPanel {
       else this.pick();
     };
     this.speed = controls.createEl("button", {
-      cls: "partitura-audio-speed", text: "100%",
-      attr: {type: "button", "aria-label": "Playback speed: 100%", "aria-haspopup": "menu"},
+      cls: "partitura-audio-speed", text: "1×",
+      attr: {type: "button", "aria-label": "Playback speed: 1×", "aria-haspopup": "menu"},
     });
     this.speed.onclick = () => this.showSpeeds();
     this.pitch = controls.createEl("button", {
@@ -150,7 +150,7 @@ export class ScoreAudioPanel {
     this.bookmarks = controls.createEl("button", {
       cls: "clickable-icon", attr: {type: "button", "aria-label": "Audio markers", title: "Audio markers", "aria-haspopup": "menu"},
     });
-    setIcon(this.bookmarks, "bookmark");
+    setIcon(this.bookmarks, "flag");
     this.bookmarks.onclick = () => this.showMarkers();
     this.loopButton = controls.createEl("button", {
       cls: "partitura-audio-loop-button", attr: {type: "button", "aria-label": "A/B loop", "aria-haspopup": "menu"},
@@ -451,7 +451,8 @@ export class ScoreAudioPanel {
   private setPitchLabel(steps: number): void {
     this.steps = steps;
     const label = (steps > 0 ? "+" : "") + steps;
-    this.pitch.setText("♪ " + label);
+    setIcon(this.pitch, "music-2");
+    if (steps) this.pitch.createSpan({text: label});
     this.pitch.title = steps ? "Transpose: " + label + " semitones" : "Transpose: original key";
     this.pitch.setAttribute("aria-label", this.pitch.title);
   }
@@ -464,7 +465,7 @@ export class ScoreAudioPanel {
   private showSpeeds(): void {
     const menu = new Menu();
     for (const rate of rates) {
-      menu.addItem(item => item.setTitle(Math.round(rate * 100) + "%").setChecked(rate === this.rate).onClick(() => {
+      menu.addItem(item => item.setTitle(rate + "×").setChecked(rate === this.rate).onClick(() => {
         this.rate = rate;
         this.applyRate();
       }));
@@ -637,7 +638,7 @@ export class ScoreAudioPanel {
       this.player.defaultPlaybackRate = this.player.playbackRate = 1;
       this.status.setText("This playback speed is not supported on this device.");
     }
-    const label = Math.round(this.rate * 100) + "%";
+    const label = this.rate + "×";
     this.speed.setText(label);
     this.speed.setAttribute("aria-label", "Playback speed: " + label);
     return true;

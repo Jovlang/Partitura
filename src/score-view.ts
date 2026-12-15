@@ -542,9 +542,12 @@ export class PartituraView extends FileView {
     this.performanceButton = this.addActionButton("maximize", "Enter fullscreen", "",
       () => this.togglePerformanceMode());
     this.viewModeButtons.clear();
-    this.addViewModeButton("rows-3", "Continuous", "continuous");
-    this.addViewModeButton("rectangle-horizontal", "Single page", "single");
-    this.spreadModeButton = this.addViewModeButton("book-open", "Two-page spread", "spread");
+    const modes = this.toolbar.createDiv({
+      cls: "partitura-view-modes", attr: {role: "group", "aria-label": "Page layout"}
+    });
+    this.addViewModeButton(modes, "rectangle-vertical", "Single page", "single");
+    this.spreadModeButton = this.addViewModeButton(modes, "book-open", "Two-page spread", "spread");
+    this.addViewModeButton(modes, "rows-3", "Continuous", "continuous");
     this.spreadModeButton?.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       this.showSpreadOffsetMenu(event);
@@ -555,15 +558,13 @@ export class PartituraView extends FileView {
       this.toggleThumbnails();
     });
     this.thumbnailButton?.addClass("partitura-thumbnail-toggle");
-    this.addActionButton("zoom-out", "Zoom out", "Ctrl/⌘ -", () => this.zoomOut());
-    this.zoomResetButton = this.addActionButton("search", "Reset zoom", "Ctrl/⌘ 0", () => {
-      this.resetZoom();
+    this.toolbar.createDiv({cls: "partitura-toolbar-divider"});
+    this.addActionButton("minus", "Zoom out", "Ctrl/⌘ -", () => this.zoomOut());
+    this.zoomResetButton = this.toolbar.createEl("button", {
+      cls: "clickable-icon partitura-zoom-value", attr: {type: "button"}
     });
-    // Match the adjacent zoom controls with a zero inside the lens.
-    this.zoomResetButton?.querySelector("svg")?.createSvg("ellipse", {
-      attr: {cx: "10.5", cy: "10.5", rx: "2.5", ry: "4"},
-    });
-    this.addActionButton("zoom-in", "Zoom in", "Ctrl/⌘ +", () => this.zoomIn());
+    this.zoomResetButton.onclick = () => this.resetZoom();
+    this.addActionButton("plus", "Zoom in", "Ctrl/⌘ +", () => this.zoomIn());
     this.toolbar.createDiv({cls: "partitura-toolbar-divider"});
     this.addToolButton("pencil", "Pen", "pen");
     this.addToolButton("highlighter", "Marker", "highlighter");
@@ -602,10 +603,11 @@ export class PartituraView extends FileView {
       "Ctrl/⌘ Shift Z",
       () => this.redo()
     );
+    this.toolbar.createDiv({cls: "partitura-toolbar-divider"});
     this.exportButton = this.addActionButton("download", "Export flattened PDF", "", () => {
       this.exportFlattenedPdf();
     });
-    this.addActionButton("crop", "Edit pages", "", () => this.editPages());
+    this.addActionButton("file-pen", "Edit pages: crop, rotate or remove", "", () => this.editPages());
     this.bookmarkButton = this.addActionButton("bookmark", "Score bookmarks", "", () => this.openBookmarks());
     if (this.bookmarkButton) this.bookmarkButton.disabled = true;
     this.audioToggle = this.addActionButton("music", "Practice audio", "", () => {
@@ -646,6 +648,7 @@ export class PartituraView extends FileView {
 
   private updateFingerDrawingButton(): void {
     const enabled = this.getFingerDrawingEnabled();
+    this.fingerDrawingButton?.setAttribute("aria-pressed", String(enabled));
     this.fingerDrawingButton?.toggleClass("is-active", enabled);
     if (enabled) {
       this.fingerPan?.reset();
@@ -694,8 +697,9 @@ export class PartituraView extends FileView {
 
   private updateZoomButton(): void {
     const percent = Math.round((this.surfaceManager?.getZoom() ?? 1) * 100);
+    this.zoomResetButton?.setText(percent === 100 ? "Fit" : percent + "%");
     this.zoomResetButton?.setAttribute("aria-label", `Reset zoom. Current zoom: ${percent}%`);
-    this.zoomResetButton?.setAttribute("title", `Zoom: ${percent}% · Reset`);
+    this.zoomResetButton?.setAttribute("title", `Zoom: ${percent}% · Reset (Ctrl/⌘ 0)`);
   }
 
   private async exportFlattenedPdfNow(): Promise<void> {
@@ -714,11 +718,12 @@ export class PartituraView extends FileView {
   }
 
   private addViewModeButton(
+    group: HTMLElement,
     icon: string,
     label: string,
     mode: ViewMode
   ): HTMLButtonElement | null {
-    const button = this.toolbar?.createEl("button", {
+    const button = group.createEl("button", {
       cls: "clickable-icon partitura-view-mode",
       attr: {"aria-label": label, "data-view-mode": mode, title: label}
     });
@@ -752,6 +757,7 @@ export class PartituraView extends FileView {
     const state = this.navigationController?.getState() ?? createViewerState();
     for (const [mode, button] of this.viewModeButtons) {
       button.toggleClass("is-active", mode === state.viewMode);
+      button.setAttribute("aria-pressed", String(mode === state.viewMode));
     }
     if (this.spreadModeButton) {
       const pairing = state.spreadOffset === 0 ? "page 1 alone" : "pages 1–2 paired";

@@ -42,21 +42,50 @@
   margin: 8px 4px;
 }
 
-.partitura-ink-swatch {
-  background: var(--partitura-ink-color);
-  border: 1px solid var(--background-modifier-border-hover);
-  border-radius: 2px;
-  display: inline-block;
-  height: 12px;
-  width: 12px;
+.partitura-view-modes {
+  display: flex;
+  flex: none;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  padding: 2px;
 }
 
-.partitura-tool.is-active,
-.partitura-view-mode.is-active,
-.partitura-finger-drawing.is-active,
-.partitura-thumbnail-toggle.is-active {
+.partitura-toolbar .partitura-zoom-value {
+  min-width: 5ch;
+  padding-inline: 2px;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.partitura-toolbar .partitura-finger-drawing {
+  margin-inline-start: 6px;
+}
+
+.partitura-tool {
+  position: relative;
+}
+
+.partitura-ink-swatch {
+  position: absolute;
+  bottom: 2px;
+  width: var(--icon-size, 18px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--partitura-ink-color);
+  box-shadow: 0 0 0 1px var(--background-modifier-border);
+  pointer-events: none;
+}
+
+.partitura-toolbar button.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
+  opacity: 1;
+}
+
+.partitura-toolbar .partitura-view-mode.is-active {
+  background: var(--background-primary);
+  color: var(--text-accent);
+  box-shadow: var(--shadow-s);
 }
 
 .partitura-history-action:disabled {
@@ -368,11 +397,6 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 .partitura-ipad .partitura-performance-exit svg {
   width: 26px;
   height: 26px;
-}
-
-.partitura-audio-toggle.is-active {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
 }
 
 .partitura-audio-host {
