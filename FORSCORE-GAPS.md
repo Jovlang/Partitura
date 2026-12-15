@@ -1,14 +1,31 @@
-# Partitura vs. forScore: feature gaps
+# Partitura vs. forScore: feature gaps and architectural advantages
 
-**Implemented in 0.9.13:** [Non-destructive page editing](README.md#edit-pages).
+**Implemented in 0.9.13–0.9.14:** [Non-destructive page editing](README.md#edit-pages), including quarter-turn rotation of individual pages or the entire document.
 
-This comparison uses the [Partitura 0.9.12 README](https://github.com/Jovlang/Partitura/blob/0.9.12/README.md) and the [forScore manual](https://forscore.co/documentation/). **Missing** means Partitura does not document the feature. **Partial** means users can already accomplish part of the task. The suggested priorities reflect the needs of choral rehearsals and live performances.
+This is a two-way comparison, not a roadmap to reproduce forScore. It uses the current [Partitura README](README.md) (0.9.14 at the time of this review) and the [forScore manual](https://forscore.co/documentation/), reviewed 2026-12-15. In the forward gap list, **Missing** means Partitura does not document the feature; **Partial** means users can already accomplish part of the task. Priorities reflect the needs of choral rehearsals and live performances. Obsidian and optional community plugins are identified separately from native Partitura functionality.
 
-## Page editing in 0.9.13
+## Reverse gaps: advantages of Partitura and its ecosystem
 
-Use **Edit pages** or right-click a thumbnail to crop, deskew, remove, and restore pages. The reader and exported PDF reflect these edits. The original PDF and page numbers used by bookmarks and annotations stay intact. Experimental 4SB overlays are not supported by the editor.
+| Capability | Partitura / Obsidian | forScore |
+|---|---|---|
+| Library-wide PDF full-text search | Obsidian with optional [Omnisearch](https://community.obsidian.md/plugins/omnisearch) and Text Extractor can index PDF contents across the vault, not just filenames or metadata. Extraction/indexing support depends on platform and plugin configuration; scanned pages need OCR. | [Search](https://forscore.co/documentation/search/) covers library metadata, page notes and text annotations, but [PDF-content search](https://forscore.co/10-3-search-pdf-text/) is limited to the currently open PDF. |
+| Reversible structural page editing | Quarter-turn rotation and page removal are sidecar edits; removed pages can be restored. The original PDF and original page identities remain intact. Crop and deskew are also non-destructive. | [Rearrange](https://forscore.co/documentation/rearrange/) saves structural changes as a new or replacement PDF. [Crop and deskew](https://forscore.co/documentation/crop/) are already non-destructive; they are not unique to Partitura. |
+| Portable score state and independent sync | Ordinary PDFs plus versioned JSON sidecars; users can choose vault-level sync and backup infrastructure, including BetterSync. Sidecar-only edits need not transfer a rewritten PDF. | [iCloud Syncing](https://forscore.co/documentation/sync/) uses [app-private iCloud storage](https://forscore.co/kb/about-icloud-syncing/). forScore supports export and backups, but its live library sync is app-specific. |
+| Cross-platform score workflow | The same Obsidian plugin and vault can be used on Linux, Windows, macOS, iOS and iPadOS. | [Apple platforms only](https://forscore.co/kb/minimum-requirements/); no native Linux or Windows reader. |
+| Context-rich musical library | Markdown notes, properties, backlinks and ordinary links connect a score to works, rehearsal notes, concert programs and other documents without duplicating the score. | Rich score metadata, bookmarks, setlists and notes are available, but the documented library model is not a general-purpose linked Markdown vault. |
+| Composable and extensible tooling | Partitura is GPLv3 software; it can coexist with independent search, sync, note-taking and automation plugins. The user can change those components without replacing the score reader. | A self-contained commercial reader with its own feature and integration model. |
 
-**Practical test:** Straighten and crop an annotated scan, remove a cover and a blank page, then reopen the score. Check that the markings still line up and a bookmark still opens the right measure. Export a PDF and verify that it matches the reader. Restore both pages and confirm the original PDF is unchanged.
+**Observed in daily use:** The maintainer reports successful synchronization of Partitura page edits across five devices with BetterSync, whereas forScore's iCloud sync has not worked across their devices. This is an observed deployment result, not a claim that forScore lacks sync or that it fails for everyone.
+
+**Practical reverse-gap test:** Find a phrase inside a score anywhere in the indexed vault using Omnisearch. Open the score in Partitura, rotate or remove a page, and open the same score on another synced device. Restore the page and confirm that the source PDF has not changed.
+
+These advantages should be preserved when implementing forward gaps. A missing feature is not automatically a priority, especially when the existing vault infrastructure already provides a satisfactory workflow.
+
+## Page editing in 0.9.13–0.9.14
+
+Use **Edit pages** or right-click a thumbnail to rotate, crop, deskew, remove, and restore pages. Quarter turns can apply to the current page or the whole document. The reader and exported PDF reflect these edits. The original PDF and page numbers used by bookmarks and annotations stay intact. Experimental 4SB overlays are not supported by the editor. Quarter turns use sidecar v9; update all devices to 0.9.14 or later before saving them.
+
+**Practical test:** Rotate, straighten and crop an annotated scan, remove a cover and a blank page, then reopen the score. Check that the markings still line up and a bookmark still opens the right measure. Export a PDF and verify that it matches the reader. Restore both pages and confirm the original PDF is unchanged.
 
 ## Next: navigation during performances
 
