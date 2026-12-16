@@ -552,8 +552,14 @@ export class PartituraView extends FileView {
 
   private renderToolbar(): void {
     this.toolbar = this.contentEl.createDiv({cls: "partitura-toolbar"});
-    this.performanceButton = this.addActionButton("maximize", "Enter fullscreen", "",
-      () => this.togglePerformanceMode());
+    this.audioToggle = this.addActionButton("music", "Practice audio", "", () => {
+      const expanded = this.audioPanel?.toggle() ?? false;
+      this.audioToggle?.toggleClass("is-active", expanded);
+      this.audioToggle?.setAttribute("aria-expanded", String(expanded));
+    });
+    this.audioToggle?.addClass("partitura-audio-toggle");
+    this.audioToggle?.setAttribute("aria-expanded", "false");
+    if (this.audioToggle) this.audioToggle.disabled = true;
     this.viewModeButtons.clear();
     const modes = this.toolbar.createDiv({
       cls: "partitura-view-modes", attr: {role: "group", "aria-label": "Page layout"}
@@ -621,14 +627,8 @@ export class PartituraView extends FileView {
     this.addActionButton("crop", "Edit pages", "", () => this.editPages());
     this.bookmarkButton = this.addActionButton("bookmark", "Score bookmarks", "", () => this.openBookmarks());
     if (this.bookmarkButton) this.bookmarkButton.disabled = true;
-    this.audioToggle = this.addActionButton("music", "Practice audio", "", () => {
-      const expanded = this.audioPanel?.toggle() ?? false;
-      this.audioToggle?.toggleClass("is-active", expanded);
-      this.audioToggle?.setAttribute("aria-expanded", String(expanded));
-    });
-    this.audioToggle?.addClass("partitura-audio-toggle");
-    this.audioToggle?.setAttribute("aria-expanded", "false");
-    if (this.audioToggle) this.audioToggle.disabled = true;
+    this.performanceButton = this.addActionButton("maximize", "Enter fullscreen", "",
+      () => this.togglePerformanceMode());
     this.updateToolButtons();
     this.updateHistoryButtons();
     this.updateViewModeButtons();

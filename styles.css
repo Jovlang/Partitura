@@ -494,6 +494,7 @@
 }
 
 .partitura-performance > .partitura-toolbar,
+.partitura-performance > .partitura-audio-host,
 .partitura-performance .partitura-thumbnail-pane {
   display: none;
 }
@@ -588,33 +589,6 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 .partitura-audio-host > button[hidden],
 .partitura-audio-host audio[hidden] {
   display: none;
-}
-
-/* An open practice panel stays accessible in fullscreen; a closed one stays hidden. */
-.partitura-performance > .partitura-audio-host:not([hidden]) {
-  padding-top: calc(var(--partitura-safe-top) + 2px);
-  padding-left: calc(var(--partitura-safe-left) + 10px);
-  padding-right: calc(var(--partitura-safe-right) + 56px);
-}
-
-.partitura-ipad.partitura-performance > .partitura-audio-host:not([hidden]) {
-  padding-right: calc(var(--partitura-safe-right) + 68px);
-  min-height: calc(var(--partitura-safe-top) + 64px);
-  display: grid;
-  align-content: center;
-}
-
-@media (max-width: 560px) {
-  .partitura-ipad.partitura-performance > .partitura-audio-host:not([hidden]) {
-    padding-top: calc(var(--partitura-safe-top) + 64px);
-    padding-right: calc(var(--partitura-safe-right) + 10px);
-  }
-}
-
-.partitura-performance > .partitura-audio-host:not([hidden]) ~ .partitura-viewer-body {
-  position: relative;
-  inset: auto;
-  margin: 0 var(--partitura-safe-right) var(--partitura-safe-bottom) var(--partitura-safe-left);
 }
 
 .partitura-audio-controls {
