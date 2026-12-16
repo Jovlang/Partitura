@@ -437,7 +437,19 @@ export class PartituraView extends FileView {
         this.readingFingerprint = source.fingerprint;
         if (this.bookmarkButton) this.bookmarkButton.disabled = false;
         if (this.contentEl.contains(audioHost)) {
-          this.audioPanel = new ScoreAudioPanel(audioHost, this.app, file, source.fingerprint, this.markerPlayback);
+          this.audioPanel = new ScoreAudioPanel(audioHost, this.app, file, source.fingerprint, this.markerPlayback, {
+            current: () => this.originalPage(this.navigationController!.getState().currentPage),
+            order: () => this.pageOrder,
+            jump: slot => this.navigationController?.goToPage(slot),
+            writable: () => this.annotationsWritable && this.file === file,
+            read: path => this.annotations.audioTurns?.find(entry => entry.path === path)?.turns ?? [],
+            save: (path, turns) => {
+              const entries = (this.annotations.audioTurns ?? []).filter(entry => entry.path !== path);
+              if (turns.length) entries.push({path, turns});
+              this.annotations.audioTurns = entries;
+              this.scheduleSave();
+            }
+          });
           if (this.audioToggle) this.audioToggle.disabled = false;
         }
       }
@@ -1136,6 +1148,7 @@ export class PartituraView extends FileView {
     this.redoStack.push(structuredClone(this.annotations));
     previous.pageEdits = this.annotations.pageEdits;
     previous.bookmarks = this.annotations.bookmarks;
+    previous.audioTurns = this.annotations.audioTurns;
     previous.settings = this.annotations.settings;
     this.annotations = previous;
     this.redrawAll();
@@ -1149,6 +1162,7 @@ export class PartituraView extends FileView {
     this.undoStack.push(structuredClone(this.annotations));
     next.pageEdits = this.annotations.pageEdits;
     next.bookmarks = this.annotations.bookmarks;
+    next.audioTurns = this.annotations.audioTurns;
     next.settings = this.annotations.settings;
     this.annotations = next;
     this.redrawAll();
@@ -1272,6 +1286,7 @@ export class PartituraView extends FileView {
   }
 
   private handleNavigationChange(change: NavigationChange): void {
+    this.audioPanel?.pageChanged(this.originalPage(change.state.currentPage));
     if (this.readingFingerprint) this.readingPositions.remember(this.readingFingerprint,
       {...change.state, currentPage: this.originalPage(change.state.currentPage)});
     this.updateViewModeButtons();

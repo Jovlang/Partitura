@@ -1,3 +1,4 @@
+import {Take, chronological, slotAt, type TurnHost, type Turn} from "./audio-turns";
 import {bindMenuButton, showButtonMenu} from "./menu-button";
 import {PracticeClock, encodePracticeTrack} from "./audio-pitch";
 import {App, FuzzySuggestModal, Menu, Modal, Setting, TFile, setIcon} from "obsidian";
@@ -122,6 +123,7 @@ export class ScoreAudioPanel {
 
   constructor(parent: HTMLElement, private readonly app: App, private readonly score: TFile, private readonly fingerprint: string,
     private readonly markerPlayback: MarkerPlaybackPreference,
+    private readonly pages: TurnHost,
   ) {
     this.scorePath = score.path;
     this.data = this.emptyDocument();
@@ -181,6 +183,9 @@ export class ScoreAudioPanel {
     const webkit = this.player as HTMLAudioElement & {webkitPreservesPitch?: boolean};
     if ("webkitPreservesPitch" in webkit) webkit.webkitPreservesPitch = true;
     this.status = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
+    this.stopTake = this.panel.createEl("button", {text: "● Recording page turns · Stop & save", cls: "mod-warning"});
+    this.stopTake.hidden = true;
+    this.stopTake.onclick = () => this.finishTake();
     this.audioDocument = this.panel.ownerDocument;
     const frameWindow = this.audioDocument.defaultView ?? window;
     this.playback = new AudioLoopPlayback(this.clock, this.loop, {
@@ -223,6 +228,11 @@ export class ScoreAudioPanel {
     };
     this.player.addEventListener("durationchange", () => this.revalidateLoop());
     this.player.addEventListener("timeupdate", () => this.playback.checkBoundary());
+    for (const event of ["timeupdate", "playing", "seeked"]) {
+      this.player.addEventListener(event, () => {
+        if (event !== "timeupdate" || !this.player.paused) this.followTime();
+      });
+    }
     this.player.addEventListener("ended", () => this.playback.ended());
     this.player.addEventListener("seeked", () => this.playback.seeked());
     for (const event of ["playing", "pause", "emptied"]) {
@@ -237,6 +247,7 @@ export class ScoreAudioPanel {
 
   toggle(): boolean {
     if (this.disposed) return false;
+    if (this.take) return true;
     this.panel.hidden = !this.panel.hidden;
     if (this.panel.hidden) {
       this.loopMenu?.hide();
@@ -278,11 +289,112 @@ export class ScoreAudioPanel {
     this.playback.loopChanged();
   }
 
+  private readonly stopTake: HTMLButtonElement;
+  private take: Take | null = null;
+  private following = false;
+
+  pageChanged(page: number): void {
+    this.take?.record(this.clock.currentTime, page);
+  }
+
+  private followTime(): void {
+    const track = this.data.tracks[this.selected];
+    if (!track || !this.following || this.take || !this.audioAvailable() || this.seek.disabled) return;
+    const slot = slotAt(this.pages.read(track.path), this.clock.currentTime, this.pages.order());
+    if (slot !== undefined && this.pages.order()[slot - 1] !== this.pages.current()) this.pages.jump(slot);
+  }
+
+  private finishTake(): void {
+    const track = this.data.tracks[this.selected];
+    if (!track || !this.take || this.disposed || !this.pages.writable()) return;
+    this.pages.save(track.path, this.take.finish());
+    this.take = null;
+    this.stopTake.hidden = true;
+    this.following = true;
+    this.render();
+  }
+
+  private turnMenu(menu: Menu, track: ScoreTrack): void {
+    const turns = this.pages.read(track.path);
+    const current = () => !this.disposed && this.data.tracks[this.selected] === track && !this.take;
+    const record = () => {
+      if (!current() || !this.pages.writable() || this.seek.disabled) return;
+      this.take = new Take();
+      this.pageChanged(this.pages.current());
+      this.stopTake.hidden = false;
+      this.render();
+      if (!this.playback.playing) this.playback.start();
+    };
+    menu.addItem(item => item.setTitle(turns.length ? "Replace page-turn recording…" : "Record page turns")
+      .setIcon("circle").setDisabled(this.seek.disabled || !this.pages.writable()).onClick(() => {
+        if (!turns.length) return record();
+        const modal = new Modal(this.app);
+        modal.setTitle("Replace page turns for " + track.label + "?");
+        modal.contentEl.createEl("p", {text: "The existing turns will be replaced when you stop and save."});
+        new Setting(modal.contentEl).addButton(b => b.setButtonText("Record replacement").setWarning()
+          .onClick(() => { modal.close(); record(); }));
+        this.modal = modal;
+        modal.open();
+      }));
+    if (turns.length) {
+      menu.addItem(item => item.setTitle("Automatic page turns").setChecked(this.following).onClick(() => {
+        if (!current()) return;
+        this.following = !this.following;
+        this.followTime();
+      }));
+      menu.addItem(item => item.setTitle("Edit page turns…").setDisabled(!this.pages.writable()).onClick(() => {
+        if (!current()) return;
+        this.editTurns(turns, updated => {
+          if (!current() || !this.pages.writable()) return;
+          this.pages.save(track.path, updated);
+          this.followTime();
+        });
+      }));
+    }
+    menu.addSeparator();
+  }
+
+  private editTurns(turns: Turn[], save: (updated: Turn[]) => void): void {
+    const modal = new Modal(this.app);
+    modal.setTitle("Page turns · seconds and original PDF page");
+    const rows = modal.contentEl.createDiv();
+    const draft = turns.map(turn => ({...turn}));
+    for (const turn of draft) {
+      const row = new Setting(rows).setName(formatTime(turn.seconds));
+      row.addText(field => {
+        const input = field.inputEl;
+        input.type = "number";
+        input.min = "0";
+        input.step = "any";
+        input.required = true;
+        input.setAttribute("aria-label", "Audio seconds");
+        field.setValue(String(turn.seconds)).onChange(() => { turn.seconds = input.valueAsNumber; });
+      }).addDropdown(field => {
+        field.selectEl.setAttribute("aria-label", "PDF page");
+        const order = this.pages.order();
+        if (!order.includes(turn.page)) field.addOption(String(turn.page), "Removed · " + turn.page);
+        for (const page of order) field.addOption(String(page), "Page " + page);
+        field.setValue(String(turn.page)).onChange(value => { turn.page = Number(value); });
+      }).addExtraButton(b => b.setIcon("trash-2").setTooltip("Remove turn").onClick(() => {
+        draft.splice(draft.indexOf(turn), 1);
+        row.settingEl.remove();
+      }));
+    }
+    new Setting(modal.contentEl).addButton(b => b.setButtonText("Save").setCta().onClick(() => {
+      for (const input of Array.from(rows.querySelectorAll("input"))) if (!input.reportValidity()) return;
+      save(chronological(draft));
+      modal.close();
+    }));
+    this.modal = modal;
+    modal.open();
+  }
+
   private showMarkers(): void {
     const track = this.data.tracks[this.selected];
     if (!track) return;
     const menu = new Menu();
     const generation = this.playback.sourceGeneration;
+    this.turnMenu(menu, track);
     const markers = [...(track.markers ?? [])].sort((a, b) => a.seconds - b.seconds);
     for (const marker of markers) {
       menu.addItem(item => item.setTitle(formatTime(marker.seconds) + " · " + marker.label)
@@ -594,7 +706,7 @@ export class ScoreAudioPanel {
     this.artwork.hidden = !track;
     this.titleText.setText(track?.label ?? "Add track");
     this.trackTitle.setAttribute("aria-label", track?.label ?? "Add track");
-    this.trackTitle.disabled = !this.editable || this.busy;
+    this.trackTitle.disabled = !this.editable || this.busy || !!this.take;
     if (track) this.trackTitle.setAttribute("aria-haspopup", "menu");
     else this.trackTitle.removeAttribute("aria-haspopup");
     this.updateTransport();
@@ -612,7 +724,7 @@ export class ScoreAudioPanel {
     this.speed.disabled = !available;
     this.pitch.disabled = !available || this.preparing || this.player.readyState < this.player.HAVE_METADATA;
     this.seek.disabled = !available || this.player.readyState < this.player.HAVE_METADATA || duration <= 0;
-    this.bookmarks.disabled = !this.data.tracks[this.selected] || this.busy;
+    this.bookmarks.disabled = !!this.take || !this.data.tracks[this.selected] || this.busy;
     this.seek.max = String(duration);
     this.seek.value = String(current);
     this.seek.setAttribute("aria-valuetext", formatTime(current) + " / " + formatTime(duration));
@@ -685,6 +797,7 @@ export class ScoreAudioPanel {
   }
 
   private select(index: number): void {
+    this.following = false;
     this.selected = index;
     this.resetPlayer();
     const track = this.data.tracks[index];

@@ -81,6 +81,10 @@ Open **Practice audio** from the music note in the score toolbar. Choose **Add t
 
 The player can play, pause, seek, and change speed from 50% to 150% using presets. Playback stops when you close the score or open a different score in the same tab. Open **Audio markers** to name the current playback position, jump to a marker on the selected track, or remove a marker through **Manage markers…**. Markers control audio position independently of score pages. Enable **Play when selecting a marker** to start playback from the selected time.
 
+**Record page turns.** Select the starting page and audio position, then choose **Audio markers → Record page turns**. Playback starts or continues. Turn pages normally, including backwards for repeats. Press **Recording page turns · Stop & save** before closing the score. This saves the starting page and subsequent changes without stopping playback. For a fresh take, choose **Replace page-turn recording…** and confirm. Record in one pass: revisiting an audio position adds turns at that time rather than erasing later turns.
+
+**Follow or edit.** Saving enables **Audio markers → Automatic page turns**. Toggle it independently of playback; enable it again after switching tracks or reopening the score. Seeking in either direction follows the latest visible recorded page at or before the audio position. Before the first turn the page stays put. **Edit page turns…** lets you change seconds or original PDF pages and remove entries. Save to apply. Removed pages are skipped until restored.
+
 Choose **♪ 0** beside playback speed to transpose the recording up or down by up to 12 semitones without changing the selected tempo. For example, choose **−2** to sing a whole tone lower. Choose **Original key** to reset. The first change prepares a temporary copy in memory; playback may briefly pause. Markers and A/B points use the original timeline. Switching tracks or closing the score resets the key. Neither the audio file nor the printed score changes.
 
 Transposition requires a mono or stereo recording up to 10 minutes and 32 MiB, a supported decoder, and browser pitch preservation. Large shifts or extreme speeds can introduce audible artifacts.
@@ -136,6 +140,8 @@ On desktops with ample RAM, enable **Settings → Partitura → High-memory desk
 ## Annotation format
 
 For a PDF named `Requiem.pdf`, Partitura creates `Requiem.partitura.json` when you edit pages, save annotations, change spread pairing, or add a bookmark. Coordinates and widths are normalized to the PDF page so annotations remain aligned at different display sizes. Partitura filters and simplifies incoming stroke samples, stores them as compact tuples, and queues saves in revision order.
+
+Scores with audio page turns use **v10**. Update all devices to a build supporting v10 before recording. Sync the score sidecar, audio links and audio files together. Sequences use the linked relative audio path, not the display label. Unlinking keeps the sequence; linking the same path reuses it. Without sequences, the older format rules below still apply.
 
 Partitura migrates older formats on load. Format v5 identifies the source PDF using its size and a fingerprint derived from its first and last 64 KiB to detect accidental replacement. Format v6 adds the spread-pairing offset. Format v7 adds named page bookmarks. Format v8 stores crop, deskew and page removal. Existing v8 sidecars open without any added rotation. A score with quarter turns uses v9; clearing all quarter turns returns it to v8 or earlier. Scores without page edits use v7 with bookmarks or v6 without them. **Update all devices to 0.9.14 or later before saving quarter turns.** Older versions cannot read v9 sidecars.
 

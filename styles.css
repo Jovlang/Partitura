@@ -585,6 +585,7 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 }
 
 .partitura-audio-host[hidden],
+.partitura-audio-host > button[hidden],
 .partitura-audio-host audio[hidden] {
   display: none;
 }

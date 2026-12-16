@@ -1,8 +1,9 @@
+import {parseSequences, type Sequence} from "./audio-turns";
 import {parsePageEdits, type PageEdits} from "./page-edits";
 import {simplifyStrokePoints} from "./simplify";
 
 const VERSION_WITHOUT_BOOKMARKS = 6 as const;
-export const SIDECAR_VERSION = 9 as const;
+export const SIDECAR_VERSION = 10 as const;
 
 export type AnnotationTool = "pen" | "highlighter";
 
@@ -55,6 +56,7 @@ export interface ScoreBookmark {
 }
 
 export interface AnnotationDocument {
+  audioTurns?: Sequence[];
   pageEdits?: PageEdits;
   bookmarks: ScoreBookmark[];
   version: typeof SIDECAR_VERSION;
@@ -107,6 +109,7 @@ export function parseAnnotationDocument(
       value.version !== VERSION_WITHOUT_BOOKMARKS &&
       value.version !== 7 &&
       value.version !== 8 &&
+      value.version !== 9 &&
       value.version !== SIDECAR_VERSION)
   ) {
     throw new Error("Unsupported Partitura annotation format");
@@ -140,6 +143,7 @@ export function parseAnnotationDocument(
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : new Date(0).toISOString(),
     pages,
     ...(sourceVersion >= 8 && value.pageEdits !== undefined ? {pageEdits: parsePageEdits(value.pageEdits)} : {}),
+    ...(value.audioTurns !== undefined ? {audioTurns: parseSequences(value.audioTurns)} : {}),
     bookmarks: parseBookmarks(value.bookmarks)
   };
 }
@@ -190,7 +194,8 @@ export function serializeAnnotationDocument(
   const hasRotation = Object.values(document.pageEdits ?? {}).some(edit => edit.rotation);
   return JSON.stringify({
     // Write the oldest lossless format for older clients.
-    version: hasRotation ? SIDECAR_VERSION : document.pageEdits ? 8 : document.bookmarks.length ? 7 : VERSION_WITHOUT_BOOKMARKS,
+    audioTurns: document.audioTurns?.length ? document.audioTurns : undefined,
+    version: document.audioTurns?.length ? SIDECAR_VERSION : hasRotation ? 9 : document.pageEdits ? 8 : document.bookmarks.length ? 7 : VERSION_WITHOUT_BOOKMARKS,
     pageEdits: document.pageEdits,
     ...(document.bookmarks.length ? {bookmarks: document.bookmarks} : {}),
     source: document.source,
