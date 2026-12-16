@@ -12,21 +12,34 @@ export interface TurnHost {
   save(path: string, turns: Turn[]): void;
 }
 
+function isList(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function parseSequences(value: unknown): Sequence[] {
-  if (!Array.isArray(value)) throw new Error("Invalid page-turn sequences");
+  if (!isList(value)) throw new Error("Invalid page-turn sequences");
   const paths = new Set<string>();
+  const sequences: Sequence[] = [];
   for (const sequence of value) {
-    if (!sequence || typeof sequence.path !== "string" || !isAudioPath(sequence.path) ||
-        paths.has(sequence.path) || !Array.isArray(sequence.turns)) throw new Error("Invalid page-turn track");
+    if (!isObject(sequence) || typeof sequence.path !== "string" || !isAudioPath(sequence.path) ||
+        paths.has(sequence.path) || !isList(sequence.turns)) throw new Error("Invalid page-turn track");
     paths.add(sequence.path);
+    const turns: Turn[] = [];
     let previous = 0;
     for (const turn of sequence.turns) {
-      if (!turn || !Number.isFinite(turn.seconds) || turn.seconds < previous ||
+      if (!isObject(turn) || typeof turn.seconds !== "number" || !Number.isFinite(turn.seconds) ||
+          turn.seconds < previous || typeof turn.page !== "number" ||
           !Number.isSafeInteger(turn.page) || turn.page < 1) throw new Error("Invalid audio page turn");
+      turns.push({seconds: turn.seconds, page: turn.page});
       previous = turn.seconds;
     }
+    sequences.push({path: sequence.path, turns});
   }
-  return value;
+  return sequences;
 }
 
 export function chronological(turns: Turn[]): Turn[] {
