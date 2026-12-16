@@ -6,7 +6,7 @@ Partitura is an Obsidian plugin for reading and annotating PDF sheet music. It i
 
 The original PDF stays intact. Partitura stores annotations, page edits, bookmarks, and spread pairing in a versioned `.partitura.json` sidecar beside the score, so you can sync or back up your work with the PDF.
 
-![Partitura showing the score library, a two-page spread of Carmina Burana with highlighted bass staves, and the practice audio markers menu](Partitura.png)
+![Partitura showing the score library, a two-page spread of Carmina Burana with highlighted bass staves, and the practice audio player](Partitura.png)
 
 ## A note for every piece
 
