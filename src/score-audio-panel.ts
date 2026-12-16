@@ -332,9 +332,7 @@ export class ScoreAudioPanel {
         modal.setTitle("Replace page turns for " + track.label + "?");
         modal.contentEl.createEl("p", {text: "The existing turns will be replaced when you stop and save."});
         new Setting(modal.contentEl).addButton(b => {
-          // setDestructive was added in Obsidian 1.13.
-          if (typeof b.setDestructive === "function") b.setDestructive();
-          else b.buttonEl.addClass("mod-warning");
+          b.buttonEl.addClass("mod-warning");
           b.setButtonText("Record replacement").onClick(() => { modal.close(); record(); });
         });
         this.modal = modal;
