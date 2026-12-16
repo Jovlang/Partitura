@@ -695,6 +695,7 @@ body.is-mobile .view-content.partitura-view.partitura-performance {
 }
 
 .partitura-audio-artwork:not([hidden]) {
+  margin-inline-end: 4px;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
